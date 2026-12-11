@@ -1,10 +1,22 @@
 // Test helpers: an in-memory D1 (node:sqlite), and a fake Discord and site behind fetch.
 
+import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
-import { clearSiteCache } from "../src/site.js";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import type { Message } from "../src/discord.ts";
+import type { Env } from "../src/env.ts";
+import { clearSiteCache } from "../src/site.ts";
 
-export function fakeD1() {
+/** D1 as the bot uses it, on node:sqlite. `raw`: the database itself, for a test's own rows. */
+export type FakeD1 = D1Database & { raw: DatabaseSync };
+
+/** The Worker's env in a test: the fake D1, settings as each test sets them. */
+export type TestEnv = Env & { DB: FakeD1 };
+
+/** `f`'s answer as a promise, an error in it a rejection: like an async API. */
+export const later = <T>(f: () => T): Promise<T> => new Promise((resolve) => resolve(f()));
+
+export function fakeD1(): FakeD1 {
   const db = new DatabaseSync(":memory:");
   // The schema is the migrations, in order, like `wrangler d1 migrations apply`.
   const dir = new URL("../migrations/", import.meta.url);
@@ -13,21 +25,25 @@ export function fakeD1() {
     .sort()) {
     db.exec(readFileSync(new URL(file, dir), "utf8"));
   }
-  const stmt = (sql, args = []) => ({
-    bind: (...a) => stmt(sql, a),
-    first: async () => db.prepare(sql).get(...args) ?? null,
-    all: async () => ({ results: db.prepare(sql).all(...args) }),
+  // The bot binds text, numbers and null, which is what node:sqlite takes.
+  const stmt = (sql: string, args: SQLInputValue[] = []) => ({
+    bind: (...a: unknown[]) => stmt(sql, a as SQLInputValue[]),
+    first: () => later(() => db.prepare(sql).get(...args) ?? null),
+    all: () => later(() => ({ results: db.prepare(sql).all(...args) })),
     // D1 answers a write with its row count under `meta`.
-    run: async () => ({ meta: db.prepare(sql).run(...args) }),
+    run: () => later(() => ({ meta: db.prepare(sql).run(...args) })),
   });
-  return {
-    prepare: (sql) => stmt(sql),
-    batch: async (list) => Promise.all(list.map((s) => s.run())),
+  const d1 = {
+    prepare: (sql: string) => stmt(sql),
+    batch: (list: D1PreparedStatement[]) => Promise.all(list.map((s) => s.run())),
     raw: db,
   };
+  // Only the part of D1 the bot uses: prepare, bind, first, all, run and batch.
+  return d1 as unknown as FakeD1;
 }
 
-export const ENV = {
+export const testEnv: Env = {
+  DB: fakeD1(),
   DISCORD_APPLICATION_ID: "app1",
   DISCORD_TOKEN: "bot-token",
   STAFF_ROLE_ID: "staff-role",
@@ -38,8 +54,74 @@ export const ENV = {
   TOURNEY_RESULTS_CHANNEL_ID: "tourney-results",
 };
 
+/** An embed field the bot sent. */
+export interface SentField {
+  name: string;
+  value: string;
+  inline?: boolean;
+}
+
+/** An embed the bot sent. */
+export interface SentEmbed {
+  title: string;
+  url: string;
+  description: string;
+  color: number;
+  fields: SentField[];
+  footer: { text: string };
+  image?: { url: string };
+  timestamp?: string;
+}
+
+/** A row, button or text box the bot sent. */
+export interface SentComponent {
+  type: number;
+  style: number;
+  label: string;
+  custom_id: string;
+  url?: string;
+  value?: string;
+  components: SentComponent[];
+}
+
+/**
+ * A body the bot sent to Discord or the site, or an interaction's answer data, as the tests read it:
+ * a message, a form, a DM channel request or a sign-up.
+ */
+export interface Sent {
+  content: string;
+  embeds: SentEmbed[];
+  components: SentComponent[];
+  allowed_mentions: { parse: string[] };
+  flags?: number;
+  custom_id: string;
+  recipient_id: string;
+  signups: { discordUserId: string; name: string }[];
+}
+
+/** A request the bot made to the fake Discord or site. */
+export interface Call {
+  site?: boolean;
+  method: string;
+  path: string;
+  body: Sent;
+  auth?: string;
+  query?: string;
+  files?: { name: string; type: string; size: number }[];
+}
+
+export interface FakePlayer {
+  rank: number;
+  id: number;
+  name: string;
+  rating: number;
+  rounds: number;
+  wins: number;
+  tier: { label: string; color: number[]; threshold: number };
+}
+
 /** 75+ fake players per region, best first. */
-export function fakeLeaderboard(region, total = 80) {
+export function fakeLeaderboard(region: string, total = 80): FakePlayer[] {
   return Array.from({ length: total }, (_, i) => ({
     rank: i + 1,
     id: (region === "na" ? 1000 : 0) + i + 1,
@@ -52,11 +134,68 @@ export function fakeLeaderboard(region, total = 80) {
   }));
 }
 
-/** A tourney's sign-ups on the fake site: `{ name, discordUserId, signedUpAt, removed }`, first come first. */
-function signupsOf(siteSignups, id) {
-  if (!siteSignups.has(id)) siteSignups.set(id, []);
-  return siteSignups.get(id);
+/** A tourney on the fake site, as `/api/tourneys/:id` answers it. */
+export interface FakeTourney {
+  id: number;
+  name: string;
+  region: string;
+  startsAt: string;
+  status: string;
+  lobbies: unknown[];
 }
+
+/** A sign-up on the fake site. */
+export interface FakeSignup {
+  name: string;
+  discordUserId: string | null;
+  signedUpAt: string;
+  removed?: boolean;
+}
+
+/** A tourney's sign-ups on the fake site, first come first (made empty when it has none yet). */
+export function signupsOf(siteSignups: Map<number, FakeSignup[]>, id: number): FakeSignup[] {
+  const list = siteSignups.get(id) ?? [];
+  siteSignups.set(id, list);
+  return list;
+}
+
+/** A server member on the fake Discord. */
+export interface FakeMember {
+  user: { id: string };
+  roles: string[];
+}
+
+/** The fake site's match feed: `entries` in change order, `details` the full matches by id. */
+export interface FakeFeed {
+  entries: { seq: number; match: unknown }[];
+  details: Map<number, unknown>;
+}
+
+export interface FakeWorld {
+  closedDms?: Set<string>;
+  discordDown?: (call: { method: string; path: string }) => number | boolean;
+  boardTotal?: number;
+  boardPageSize?: number;
+  siteTourneys?: Map<number, FakeTourney>;
+  siteSignups?: Map<number, FakeSignup[]>;
+  siteDown?: boolean | ((url: URL) => boolean);
+  feed?: FakeFeed;
+  members?: FakeMember[];
+  tiers?: Map<number, object>;
+  titles?: Record<string, unknown[]>;
+  lobbies?: Record<string, unknown[]>;
+  duels?: Record<string, { id: number }[]>;
+}
+
+const reply = (data: unknown, status = 200): Response =>
+  new Response(data === null ? null : JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+
+/** The text a request was sent with: a header's value. */
+const header = (init: RequestInit, name: string): string | undefined =>
+  (init.headers as Record<string, string> | undefined)?.[name];
 
 /**
  * Installs a fake fetch. Discord and site calls are recorded in `calls`; `closedDms` users answer
@@ -82,33 +221,31 @@ export function installFetch({
   titles = {},
   lobbies = {},
   duels = {},
-} = {}) {
-  const calls = [];
+}: FakeWorld = {}): Call[] {
+  const calls: Call[] = [];
   let nextId = 5000;
   // `siteDown`: the whole site, or the requests a function picks (by URL).
-  const isDown = (url) => (typeof siteDown === "function" ? siteDown(url) : siteDown);
+  const isDown = (url: URL) => (typeof siteDown === "function" ? siteDown(url) : siteDown);
   // A new fake site: nothing from the last test's is cached.
   clearSiteCache();
-  globalThis.fetch = async (input, init = {}) => {
-    const url = new URL(typeof input === "string" ? input : (input.url ?? String(input)));
+  globalThis.fetch = (input: RequestInfo | URL, init: RequestInit = {}) =>
+    later(() => answer(input, init));
+  /** The fake Discord's or site's answer to one request. */
+  function answer(input: RequestInfo | URL, init: RequestInit): Response {
+    const url = new URL(input instanceof Request ? input.url : String(input));
     const method = init.method ?? "GET";
     // A file upload (multipart): the message is its payload_json, the files are noted under `files`.
     const form = init.body instanceof FormData ? init.body : null;
-    const body = form
-      ? JSON.parse(form.get("payload_json"))
-      : init.body
-        ? JSON.parse(init.body)
-        : undefined;
+    const text = form ? form.get("payload_json") : init.body;
+    // What the bot sent: the assertions check it.
+    const body = (typeof text === "string" ? JSON.parse(text) : undefined) as Sent;
     const files = form
       ? [...form.entries()]
           .filter(([k]) => k.startsWith("files["))
-          .map(([, f]) => ({ name: f.name, type: f.type, size: f.size }))
+          .flatMap(([, f]) =>
+            f instanceof File ? [{ name: f.name, type: f.type, size: f.size }] : [],
+          )
       : undefined;
-    const reply = (data, status = 200) =>
-      new Response(data === null ? null : JSON.stringify(data), {
-        status,
-        headers: { "Content-Type": "application/json" },
-      });
 
     if (url.hostname === "genjiball.us") {
       calls.push({
@@ -116,12 +253,13 @@ export function installFetch({
         method,
         path: url.pathname + url.search,
         body,
-        auth: init.headers?.Authorization,
+        auth: header(init, "Authorization"),
       });
+      const asked = url.searchParams.get("region");
       // The bot's sign-ups (genjiball-ranked src/tourney/botSignups.ts), on `siteSignups`.
       const bot = /^\/api\/bot\/tourneys\/(\d+)\/signups(?:\/(\d+|[a-z]\w*))?$/.exec(url.pathname);
       if (bot) {
-        if (init.headers?.Authorization !== "Bearer site-token")
+        if (header(init, "Authorization") !== "Bearer site-token")
           return reply({ error: "unauthorized" }, 401);
         if (isDown(url)) return reply({ error: "internal" }, 500);
         const tourney = siteTourneys.get(Number(bot[1]));
@@ -153,7 +291,7 @@ export function installFetch({
           if (own) status = own.removed ? "removed" : "exists";
           else if (named?.removed) status = "removed";
           else if (named) status = named.discordUserId ? "name_taken" : "linked";
-          if (status === "linked") named.discordUserId = discordUserId;
+          if (status === "linked" && named) named.discordUserId = discordUserId;
           if (status === "created")
             list.push({ name, discordUserId, signedUpAt: "2026-10-06T10:00:00Z" });
           const row = list.find((s) => s.discordUserId === discordUserId && !s.removed);
@@ -188,7 +326,7 @@ export function installFetch({
       if (url.pathname === "/api/tourneys") {
         if (isDown(url)) return reply({ error: "internal" }, 500);
         const mine = [...siteTourneys.values()]
-          .filter((t) => t.region === (url.searchParams.get("region") ?? "eu"))
+          .filter((t) => t.region === (asked ?? "eu"))
           .map((t) => ({
             ...t,
             signups: {
@@ -200,42 +338,32 @@ export function installFetch({
           .filter((t) => t.status === "scheduled" || t.status === "live")
           .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
         const past = mine.filter((t) => t.status === "done" || t.status === "cancelled");
-        return reply({ region: url.searchParams.get("region"), page: 1, upcoming, past });
+        return reply({ region: asked, page: 1, upcoming, past });
       }
       if (url.pathname === "/api/tiers") {
-        const ids = url.searchParams.get("players").split(",").map(Number);
+        const ids = (url.searchParams.get("players") ?? "").split(",").map(Number);
         return reply({
           players: ids.filter((id) => tiers.has(id)).map((id) => ({ id, ...tiers.get(id) })),
         });
       }
       if (url.pathname === "/api/lobbies") {
         if (isDown(url)) return reply({ error: "internal" }, 500);
-        return reply({
-          region: url.searchParams.get("region"),
-          lobbies: lobbies[url.searchParams.get("region")] ?? [],
-        });
+        return reply({ region: asked, lobbies: lobbies[asked ?? ""] ?? [] });
       }
       if (url.pathname === "/api/duels") {
         if (isDown(url)) return reply({ error: "internal" }, 500);
-        const list = [...(duels[url.searchParams.get("region")] ?? [])].sort((a, b) => b.id - a.id);
-        return reply({
-          region: url.searchParams.get("region"),
-          hasMore: list.length > 30,
-          duels: list.slice(0, 30),
-        });
+        const list = [...(duels[asked ?? ""] ?? [])].sort((a, b) => b.id - a.id);
+        return reply({ region: asked, hasMore: list.length > 30, duels: list.slice(0, 30) });
       }
       if (url.pathname === "/api/titles")
-        return reply({
-          region: url.searchParams.get("region"),
-          titles: titles[url.searchParams.get("region")] ?? [],
-        });
+        return reply({ region: asked, titles: titles[asked ?? ""] ?? [] });
       const pub = /^\/api\/tourneys\/(\d+)$/.exec(url.pathname);
       if (pub) {
         if (isDown(url)) return reply({ error: "internal" }, 500);
         const tourney = siteTourneys.get(Number(pub[1]));
         return tourney ? reply({ tourney }) : reply({ error: "not_found" }, 404);
       }
-      const region = url.searchParams.get("region") ?? "eu";
+      const region = asked ?? "eu";
       if (url.pathname === "/api/leaderboard") {
         if (isDown(url)) return reply({ error: "internal" }, 500);
         const page = Number(url.searchParams.get("page") ?? 1);
@@ -250,7 +378,7 @@ export function installFetch({
         });
       }
       if (url.pathname === "/api/players") {
-        const q = url.searchParams.get("search").toLowerCase();
+        const q = (url.searchParams.get("search") ?? "").toLowerCase();
         const players = fakeLeaderboard("eu")
           .filter((p) => p.name.toLowerCase().includes(q))
           .map((p) => ({
@@ -321,17 +449,18 @@ export function installFetch({
         return reply({ message: "You are being rate limited.", retry_after: 0 }, 429);
       if (down === 404) return reply({ message: "Unknown Message", code: 10008 }, 404);
       if (down) return reply({ message: "Internal Server Error" }, 500);
-      let m;
       if (method === "PATCH" && /^\/webhooks\/app1\/[^/]+\/messages\/@original$/.test(path)) {
         return reply({ id: "board-msg", channel_id: "chan1", ...body });
       }
-      if (method === "POST" && (m = /^\/channels\/([^/]+)\/messages$/.exec(path))) {
-        if (m[1].startsWith("dm-")) {
-          const user = m[1].slice(3);
+      const post = /^\/channels\/([^/]+)\/messages$/.exec(path);
+      if (method === "POST" && post) {
+        const channel = post[1];
+        if (channel.startsWith("dm-")) {
+          const user = channel.slice(3);
           if (closedDms.has(user))
             return reply({ message: "Cannot send messages to this user", code: 50007 }, 403);
         }
-        return reply({ id: String(nextId++), channel_id: m[1], ...body });
+        return reply({ id: String(nextId++), channel_id: channel, ...body });
       }
       if (method === "PATCH" && /^\/channels\/[^/]+\/messages\/[^/]+$/.test(path))
         return reply({ id: "x", ...body });
@@ -339,13 +468,14 @@ export function installFetch({
         return reply(null, 204);
       if (method === "GET" && /^\/guilds\/[^/]+\/members$/.test(path)) {
         const after = url.searchParams.get("after") ?? "0";
-        return reply(members.filter((m) => BigInt(m.user.id) > BigInt(after)).slice(0, 1000));
+        return reply(members.filter((x) => BigInt(x.user.id) > BigInt(after)).slice(0, 1000));
       }
-      if ((m = /^\/guilds\/[^/]+\/members\/([^/]+)\/roles\/([^/]+)$/.exec(path))) {
-        const member = members.find((x) => x.user.id === m[1]);
+      const role = /^\/guilds\/[^/]+\/members\/([^/]+)\/roles\/([^/]+)$/.exec(path);
+      if (role) {
+        const member = members.find((x) => x.user.id === role[1]);
         if (!member) return reply({ message: "Unknown Member" }, 404);
-        member.roles = member.roles.filter((r) => r !== m[2]);
-        if (method === "PUT") member.roles.push(m[2]);
+        member.roles = member.roles.filter((r) => r !== role[2]);
+        if (method === "PUT") member.roles.push(role[2]);
         return reply(null, 204);
       }
       if (method === "POST" && path === "/users/@me/channels") {
@@ -353,34 +483,72 @@ export function installFetch({
       }
       return reply({ message: "Unknown route " + method + " " + path }, 404);
     }
-    throw new Error("Unexpected fetch " + url);
-  };
+    throw new Error(`Unexpected fetch ${url.href}`);
+  }
   return calls;
 }
 
 /** A server member with the staff role. */
-export const STAFF = { user: { id: "fealthy-id" }, roles: ["staff-role"], permissions: "0" };
+export const staff = { user: { id: "fealthy-id" }, roles: ["staff-role"], permissions: "0" };
 
 /** A ctx whose waitUntil promises the test can await. */
-export function fakeCtx() {
-  const pending = [];
-  return { waitUntil: (p) => pending.push(p), done: () => Promise.all(pending) };
+export function fakeCtx(): {
+  waitUntil: (p: Promise<unknown>) => void;
+  done: () => Promise<unknown>;
+} {
+  const pending: Promise<unknown>[] = [];
+  return {
+    waitUntil: (p) => {
+      pending.push(p);
+    },
+    done: () => Promise.all(pending),
+  };
+}
+
+/** A picture the bot asked Cloudflare's browser for: the options the tests check. */
+export interface Shot {
+  action: string;
+  url?: string;
+  selector?: string;
+  addStyleTag: { content: string }[];
+}
+
+/** The value in `map` under `key` (fails when there's none). */
+export function on<K, V>(map: Map<K, V>, key: K): V {
+  const value = map.get(key);
+  assert.ok(value !== undefined, `nothing under ${String(key)}`);
+  return value;
 }
 
 /**
  * Cloudflare's browser (the BROWSER binding): its screenshot quick action answers a PNG, or a 500
  * while `down`. Each call's options are kept in `shots`.
  */
-export function fakeBrowser({ down = false } = {}) {
-  const shots = [];
+export function fakeBrowser({ down = false } = {}): {
+  shots: Shot[];
+  quickAction(action: string, options: BrowserRunScreenshotOptions): Promise<Response>;
+} {
+  const shots: Shot[] = [];
   return {
     shots,
-    quickAction: async (action, options) => {
-      shots.push({ action, ...options });
-      if (down) return new Response("browser error", { status: 500 });
-      return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), {
-        headers: { "Content-Type": "image/png" },
+    quickAction: (action, options) => {
+      shots.push({
+        action,
+        url: "url" in options ? options.url : undefined,
+        selector: options.selector,
+        addStyleTag: (options.addStyleTag ?? []).map((tag) => ({ content: tag.content ?? "" })),
       });
+      if (down) return Promise.resolve(new Response("browser error", { status: 500 }));
+      return Promise.resolve(
+        new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), {
+          headers: { "Content-Type": "image/png" },
+        }),
+      );
     },
   };
 }
+
+/** A message the bot made, as Discord would get it (through JSON), to read in an assertion. */
+export const sent = (message: Message | null | undefined): Sent =>
+  // The bot's own message type: the assertions check what's in it.
+  JSON.parse(JSON.stringify(message)) as Sent;

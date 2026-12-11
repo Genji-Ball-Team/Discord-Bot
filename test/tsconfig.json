@@ -1,0 +1,7 @@
+{
+  // The tests index into what the bot sent (`body.embeds[0].fields[1]`): an index that isn't there
+  // fails the assertion anyway, so they skip noUncheckedIndexedAccess. The rest is as strict as src.
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "noUncheckedIndexedAccess": false },
+  "include": ["."]
+}

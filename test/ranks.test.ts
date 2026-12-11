@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import worker from "../src/index.js";
-import { Discord } from "../src/discord.js";
-import { renderLeaderboard } from "../src/leaderboard.js";
+import { Discord } from "../src/discord.ts";
+import worker from "../src/index.ts";
+import { renderLeaderboard } from "../src/leaderboard.ts";
 import {
   leaderboardEmojis,
   leaderboardRoles,
@@ -10,12 +10,22 @@ import {
   rankOf,
   runRanks,
   unlink,
-} from "../src/ranks.js";
-import { Site } from "../src/site.js";
-import { ENV, fakeD1, installFetch } from "./helpers.js";
+} from "../src/ranks.ts";
+import type { TierPlayer } from "../src/site-answers.ts";
+import { Site } from "../src/site.ts";
+import {
+  type Call,
+  type FakeMember,
+  type TestEnv,
+  fakeCtx,
+  fakeD1,
+  installFetch,
+  sent,
+  testEnv,
+} from "./helpers.ts";
 
 // Role ids: Rookie 17, then tiers 11–16 lowest first, Unranked 10, titles 20–23, another role 99.
-const ROLES = {
+const roles = {
   RANK_ROLES:
     "Rookie=17, Apprentice=11, Master=12, Grandmaster=13, Ascendant=14, Champion=15, Sovereign=16",
   UNRANKED_ROLE_ID: "10",
@@ -25,25 +35,38 @@ const ROLES = {
   RANK_REFRESH_MINUTES: "5",
   DISCORD_GUILD_ID: "guild1",
 };
-const env = (extra = {}) => ({ ...ENV, ...ROLES, DB: fakeD1(), ...extra });
+const env = (extra = {}): TestEnv => ({ ...testEnv, ...roles, DB: fakeD1(), ...extra });
 
-const tier = (label) => ({ tier: label ? { label } : null });
+const tier = (label: string | null) => ({ tier: label ? { label } : undefined });
 /** A `/api/tiers` player: `regions` by region id, each a tier label or null. */
-const rated = (playerId, name, regions) => ({
+const rated = (
+  playerId: number,
+  name: string,
+  regions: Record<string, string | null>,
+): Omit<TierPlayer, "id"> => ({
   playerId,
   name,
   regions: Object.fromEntries(Object.entries(regions).map(([r, label]) => [r, tier(label)])),
 });
-const member = (id, roles = ["10", "99"]) => ({ user: { id }, roles });
+const member = (id: string, has = ["10", "99"]): FakeMember => ({ user: { id }, roles: has });
 
-const roleCalls = (calls) =>
+const roleCalls = (calls: Call[]) =>
   calls
     .filter((c) => c.path?.includes("/roles/"))
-    .map((c) => `${c.method} ${c.path.split("/").at(-3)} ${c.path.split("/").at(-1)}`);
-const posts = (calls) =>
+    .map((c) => `${c.method} ${c.path.split("/").at(-3)} ${c.path.split("/").slice(-1)[0]}`);
+const posts = (calls: Call[]) =>
   calls.filter((c) => c.method === "POST" && c.path === "/channels/rankups/messages");
 
-async function check(e) {
+/** The bot's `GET /titles` answer. */
+async function titlesNow(
+  e: TestEnv,
+): Promise<{ titles: { playerId: number; region: string; title: string }[] }> {
+  const res = await worker.fetch(new Request("https://bot.example/titles"), e, fakeCtx());
+  // The Worker's own answer: the assertions check it.
+  return res.json<{ titles: { playerId: number; region: string; title: string }[] }>();
+}
+
+async function check(e: TestEnv) {
   const discord = new Discord(e, 45);
   const site = new Site(e);
   await runRanks(e, discord, site, () => discord.left - site.calls);
@@ -60,8 +83,8 @@ test("a player's rank is their higher tier of EU and NA", () => {
     playerId: 1,
     name: "A",
     regions: {
-      eu: { tier: null, siteTier: { label: "Rookie" } },
-      na: { tier: null, siteTier: null },
+      eu: { tier: undefined, siteTier: { label: "Rookie" } },
+      na: { tier: undefined, siteTier: undefined },
     },
   };
   assert.equal(rankOf(e, rookie), "Rookie");
@@ -109,10 +132,10 @@ test("the check follows climbs and drops, posts a climb once, fixes hand-set rol
     ["100", 7],
     ["200", 8],
     ["300", 9],
-  ]) {
+  ] as const) {
     await link(e, discord, site, {
       userId,
-      has: members.find((m) => m.user.id === userId).roles,
+      has: members.find((m) => m.user.id === userId)?.roles ?? [],
       playerId,
     });
   }
@@ -155,7 +178,7 @@ test("the check follows climbs and drops, posts a climb once, fixes hand-set rol
   tiers.set(9, rated(9, "New*Guy", { na: "Apprentice" }));
   await check(e);
   assert.equal(
-    posts(calls).at(-1).body.content,
+    posts(calls).slice(-1)[0].body.content,
     "**New\\*Guy** has ranked up to **Apprentice** 🏆",
   );
 });
@@ -171,10 +194,10 @@ test("each rank is posted once: not Rookie, not a rank they had before, only a n
   for (const [userId, playerId] of [
     ["100", 7],
     ["200", 8],
-  ]) {
+  ] as const) {
     await link(e, new Discord(e), new Site(e), { userId, has: ["10"], playerId });
   }
-  const rankAfter = async (playerId, label) => {
+  const rankAfter = async (playerId: number, label: string) => {
     tiers.set(playerId, rated(playerId, playerId === 7 ? "Fealthy" : "Ipseity", { eu: label }));
     calls.length = 0;
     await check(e);
@@ -253,13 +276,19 @@ test("a check that runs out of budget carries on in the next minute", async () =
   const site = new Site(e);
   await runRanks(e, discord, site, () => discord.left - site.calls);
   assert.equal(members.filter((m) => m.roles.includes("12")).length, 3);
-  assert.ok(await e.DB.prepare("SELECT 1 FROM bot_state WHERE key = 'ranks_pending'").first());
+  assert.ok(
+    await e.DB.prepare("SELECT 1 FROM bot_state WHERE key = 'ranks_pending'").first<
+      Record<string, unknown>
+    >(),
+  );
 
   // Minute 5 isn't a check minute (4, 9, …), but the pending check goes on.
   await worker.scheduled({ scheduledTime: Date.UTC(2026, 9, 6, 10, 5) }, e);
   assert.equal(members.filter((m) => m.roles.includes("12")).length, 6);
   assert.equal(
-    await e.DB.prepare("SELECT 1 FROM bot_state WHERE key = 'ranks_pending'").first(),
+    await e.DB.prepare("SELECT 1 FROM bot_state WHERE key = 'ranks_pending'").first<
+      Record<string, unknown>
+    >(),
     null,
   );
 });
@@ -287,8 +316,7 @@ test("titles: linked members with a God or Demigod role, for the site's GET /tit
       .run(userId, playerId);
   }
   await check(e);
-  const res = await worker.fetch(new Request("https://bot.example/titles"), e, {});
-  assert.deepEqual(await res.json(), {
+  assert.deepEqual(await titlesNow(e), {
     titles: [
       { playerId: 7, region: "eu", title: "God" },
       { playerId: 4, region: "eu", title: "Demigod" },
@@ -302,7 +330,11 @@ test("titles: linked members with a God or Demigod role, for the site's GET /tit
   });
   // The link follows the merge.
   assert.equal(
-    (await e.DB.prepare("SELECT player_id FROM links WHERE user_id = '200'").first()).player_id,
+    (
+      await e.DB.prepare("SELECT player_id FROM links WHERE user_id = '200'").first<{
+        player_id: number;
+      }>()
+    )?.player_id,
     4,
   );
 
@@ -310,20 +342,14 @@ test("titles: linked members with a God or Demigod role, for the site's GET /tit
   tiers.set(4, rated(4, "Ipseity", { eu: "Grandmaster", na: "Master" }));
   members[1].roles = members[1].roles.filter((r) => r !== "23");
   await check(e);
-  assert.equal(
-    (await (await worker.fetch(new Request("https://bot.example/titles"), e, {})).json()).titles
-      .length,
-    2,
-  );
+  assert.equal((await titlesNow(e)).titles.length, 2);
   assert.match(
     await unlink(e, new Discord(e), { userId: "100", has: members[0].roles }),
     /back on Unranked/,
   );
   assert.deepEqual(members[0].roles.sort(), ["10", "20"]);
   assert.deepEqual(
-    (
-      await (await worker.fetch(new Request("https://bot.example/titles"), e, {})).json()
-    ).titles.map((t) => t.playerId),
+    (await titlesNow(e)).titles.map((t) => t.playerId),
     [4],
   );
   assert.match(await unlink(e, new Discord(e), { userId: "100", has: [] }), /isn't linked/);
@@ -351,7 +377,7 @@ test("/gr leaderboard: ranks as their roles, God and Demigod in their place with
     },
   });
   const { message } = await renderLeaderboard(new Site(e), "eu", 1, { roles: leaderboardRoles(e) });
-  const lines = message.embeds[0].description.split("\n");
+  const lines = sent(message).embeds[0].description.split("\n");
   assert.equal(lines.length, 20);
   assert.equal(lines[0], "` 1.` **Fealthy** · 2000 — <@&31>");
   assert.equal(lines[1], "` 2.` **Ipseity** · 1990 — <@&13>");
@@ -361,7 +387,7 @@ test("/gr leaderboard: ranks as their roles, God and Demigod in their place with
   // Page 2 goes on from 21; a tier without a role is written out.
   const two = await renderLeaderboard(new Site(e), "eu", 2, { roles: new Map([["Master", "12"]]) });
   assert.match(
-    two.message.embeds[0].description.split("\n")[0],
+    sent(two.message).embeds[0].description.split("\n")[0],
     /^`21\.` \*\*Player21\*\* · \d+ — Grandmaster$/,
   );
 });
@@ -383,7 +409,7 @@ test("/gr leaderboard with icons: each rank's icon after its role, God and Demig
     roles: leaderboardRoles(e),
     emojis: leaderboardEmojis(e),
   });
-  const lines = message.embeds[0].description.split("\n");
+  const lines = sent(message).embeds[0].description.split("\n");
   assert.equal(lines[0], "` 1.` <:Demigod:41> **Fealthy** · 2000 — <@&13>");
   assert.equal(lines[1], "` 2.` <:Grandmaster:42> **Ipseity** · 1990 — <@&13>");
   assert.equal(lines[2], "` 3.` <:God:40> **Player3** · 1980 — <@&13>");
@@ -394,7 +420,7 @@ test("/gr leaderboard with icons: each rank's icon after its role, God and Demig
     emojis: new Map([["God", "40"]]),
   });
   assert.equal(
-    noIcon.message.embeds[0].description.split("\n")[0],
+    sent(noIcon.message).embeds[0].description.split("\n")[0],
     "` 1.` **Fealthy** · 2000 — <@&31>",
   );
 });
@@ -413,12 +439,12 @@ test("tiers are only read again when the match feed moved, a link is new, or an 
   const members = [member("100")];
   const tiers = new Map([[7, rated(7, "Fealthy", { eu: "Master" })]]);
   const calls = installFetch({ members, tiers });
-  const setCursor = (c) =>
+  const setCursor = (c: string) =>
     e.DB.prepare("INSERT OR REPLACE INTO bot_state (key, value) VALUES ('match_feed_cursor', ?)")
       .bind(c)
       .run();
   const tierReads = () => calls.filter((c) => c.site && c.path.startsWith("/api/tiers")).length;
-  const run = async (ms) => {
+  const run = async (ms: number) => {
     const discord = new Discord(e, 45);
     const site = new Site(e);
     await runRanks(e, discord, site, () => discord.left - site.calls, ms);
