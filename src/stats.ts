@@ -1,41 +1,53 @@
 // /gr stats: one player's rating and stats from the site, and the name autocomplete.
 
-import { NO_PINGS } from "./discord.js";
+import { type EmbedField, type Message, noPings } from "./discord.ts";
 import {
-  DEFAULT_REGION,
+  type OptionValue,
+  type Site,
+  defaultRegion,
   escapeMarkdown,
   regionInfo,
   regionOf,
   shownTier,
   tierColor,
   unknownRegion,
-} from "./site.js";
+} from "./site.ts";
+
+/** What /gr stats reads from the site: a stand-in in the tests. */
+export type StatsSite = Pick<Site, "search" | "player" | "history" | "stats" | "playerUrl">;
 
 /** From 3 letters: each search reads every alias on the site, and 2 letters match half the players. */
-const AUTOCOMPLETE_FROM = 3;
+const autocompleteFrom = 3;
 
-export async function autocompletePlayers(site, text, regionValue) {
-  const query = (text ?? "").trim();
+/** The player name autocomplete's choices: up to 25, each with its rating and tier. */
+export async function autocompletePlayers(
+  site: Pick<Site, "search">,
+  text: OptionValue,
+  regionValue?: OptionValue,
+): Promise<{ name: string; value: string }[]> {
+  const query = String(text ?? "").trim();
   const region = regionValue ? regionOf(regionValue) : undefined;
-  if (query.length < AUTOCOMPLETE_FROM || region === null) return [];
-  const data = await site.search(query, region).catch(() => null);
-  return (data?.players ?? []).slice(0, 25).map((p) => {
+  if (query.length < autocompleteFrom || region === null) return [];
+  const players = await site.search(query, region).catch(() => []);
+  return players.slice(0, 25).map((p) => {
+    const tier = shownTier(p);
     const rating =
-      p.rating === null || p.rating === undefined
-        ? "unrated"
-        : `${Math.round(p.rating)}${shownTier(p) ? ` ${shownTier(p).label}` : ""}`;
+      p.rating === undefined ? "unrated" : `${Math.round(p.rating)}${tier ? ` ${tier.label}` : ""}`;
     const alias = p.matchedAlias ? ` (was ${p.matchedAlias})` : "";
     return { name: `${p.name}${alias} · ${rating}`.slice(0, 100), value: String(p.id) };
   });
 }
 
 /** The autocomplete sends a player id; a typed name is searched. */
-export async function resolvePlayer(site, value, region) {
+export async function resolvePlayer(
+  site: Pick<Site, "search">,
+  value: OptionValue,
+  region?: string,
+): Promise<number | null> {
   const text = String(value ?? "").trim();
   if (/^\d+$/.test(text)) return Number(text);
   if (text.length < 2) return null;
-  const data = await site.search(text, region).catch(() => null);
-  const players = data?.players ?? [];
+  const players = await site.search(text, region).catch(() => []);
   const exact = players.find((p) => p.name.toLowerCase() === text.toLowerCase());
   return (exact ?? players[0])?.id ?? null;
 }
@@ -44,12 +56,19 @@ export async function resolvePlayer(site, value, region) {
  * A name inside a code span: markdown escapes don't work there, so a backtick would end the span.
  * It shows as a look-alike (ˋ) instead.
  */
-const inCode = (text) => String(text).replace(/`/g, "ˋ");
+const inCode = (text: string): string => text.replace(/`/g, "ˋ");
 
-const pct = (part, whole) => (whole ? `${Math.round((part / whole) * 100)}%` : "—");
-const num = (n) => (n === null || n === undefined ? "—" : Math.round(n).toLocaleString("en-US"));
+const pct = (part: number | undefined, whole: number | undefined): string =>
+  whole ? `${Math.round(((part ?? 0) / whole) * 100)}%` : "—";
+const num = (n: number | undefined): string =>
+  n === undefined ? "—" : Math.round(n).toLocaleString("en-US");
 
-export async function renderStats(site, playerValue, regionValue) {
+/** /gr stats: the player's card for the region asked, else the region they're rated in. */
+export async function renderStats(
+  site: StatsSite,
+  playerValue: OptionValue,
+  regionValue?: OptionValue,
+): Promise<Message> {
   const asked = regionValue ? regionOf(regionValue) : null;
   if (regionValue && !asked) return { content: unknownRegion(regionValue) };
   const id = await resolvePlayer(site, playerValue, asked ?? undefined);
@@ -58,28 +77,30 @@ export async function renderStats(site, playerValue, regionValue) {
       content: `I couldn't find a player called **${escapeMarkdown(String(playerValue).slice(0, 50))}**.`,
     };
 
-  let region = asked ?? DEFAULT_REGION;
-  let profile = await site.player(id, region);
-  if (!profile) return { content: "That player isn't on the site." };
-  if (!asked && !profile.player.rating && profile.player.regions?.length) {
-    region = profile.player.regions[0];
-    profile = await site.player(id, region);
+  let region = asked ?? defaultRegion;
+  let p = await site.player(id, region);
+  if (!p) return { content: "That player isn't on the site." };
+  const ratedIn = p.regions?.[0];
+  if (!asked && !p.rating && ratedIn !== undefined) {
+    region = ratedIn;
+    p = await site.player(id, region);
+    // Gone between the two requests: the answer says something went wrong.
+    if (!p) throw new Error(`player ${id} is gone from the site`);
   }
-  const [history, stats] = await Promise.all([
+  const [history, s] = await Promise.all([
     site.history(id, region).catch(() => null),
-    site.stats(id, region).catch(() => null),
+    site.stats(id, region).catch(() => undefined),
   ]);
 
-  const p = profile.player;
   const r = p.rating;
-  const s = stats?.stats;
   const info = regionInfo(region);
-  const fields = [];
+  const fields: EmbedField[] = [];
   if (r) {
+    const tier = shownTier(r);
     fields.push(
       {
         name: "Rating",
-        value: `**${num(r.rating)}**${shownTier(r) ? ` · ${shownTier(r).label}` : ""}`,
+        value: `**${num(r.rating)}**${tier ? ` · ${tier.label}` : ""}`,
         inline: true,
       },
       { name: "Rank", value: r.rank ? `#${r.rank}` : "Unranked", inline: true },
@@ -102,7 +123,9 @@ export async function renderStats(site, playerValue, regionValue) {
     fields.push({ name: "Rating", value: `No rated rounds in ${info.label} yet.`, inline: false });
   }
   if (s && s.rounds) {
-    const per = (n) => (s.deflectRounds ? (n / s.deflectRounds).toFixed(2) : "—");
+    // A legacy log has no deflects: they count as 0 a round.
+    const per = (n: number | undefined) =>
+      s.deflectRounds ? ((n ?? 0) / s.deflectRounds).toFixed(2) : "—";
     fields.push(
       {
         name: "Kills",
@@ -130,8 +153,8 @@ export async function renderStats(site, playerValue, regionValue) {
       },
     );
   }
-  if (p.regions?.length > 1) {
-    const other = p.regions.find((x) => x !== region);
+  if ((p.regions?.length ?? 0) > 1) {
+    const other = p.regions?.find((x) => x !== region);
     if (other)
       fields.push({
         name: "​",
@@ -139,7 +162,7 @@ export async function renderStats(site, playerValue, regionValue) {
         inline: false,
       });
   }
-  const aliases = (p.aliases ?? []).filter((a) => a !== p.name).slice(0, 5);
+  const aliases = (p.aliases ?? []).filter((a) => a !== p?.name).slice(0, 5);
   return {
     embeds: [
       {
@@ -153,6 +176,6 @@ export async function renderStats(site, playerValue, regionValue) {
         footer: { text: r?.inactiveSince ? "Inactive · genjiball.us" : "genjiball.us" },
       },
     ],
-    allowed_mentions: NO_PINGS,
+    allowed_mentions: noPings,
   };
 }

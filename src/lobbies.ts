@@ -4,18 +4,27 @@
 // a minute. Posted once, then only edited, and only when what it shows changed: an edit notifies
 // nobody. Where it is and what it shows are in bot_state.
 
-import { NO_PINGS, lostAccess } from "./discord.js";
-import { escapeMarkdown, regionInfo, regionOf } from "./site.js";
-import { setting } from "./time.js";
-import { getState, setState } from "./state.js";
+import {
+  type Budget,
+  type Discord,
+  DiscordError,
+  type Message,
+  lostAccess,
+  noPings,
+} from "./discord.ts";
+import type { Env } from "./env.ts";
+import type { Lobby } from "./site-answers.ts";
+import { type Site, escapeMarkdown, regionInfo, regionOf } from "./site.ts";
+import { getState, setState } from "./state.ts";
+import { setting } from "./time.ts";
 
-const ACTIVE_COLOR = 0x23a55a;
-const OFFLINE_COLOR = 0x80848e;
+const activeColor = 0x23a55a;
+const offlineColor = 0x80848e;
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** One lobby's players: the count, then each name on its own line (none from a host tool too old to send them). */
-function playerLines(lobby) {
+function playerLines(lobby: Lobby): string[] {
   const lines = [`👥 **${plural(lobby.players, "Current Player")}**`];
   if (Array.isArray(lobby.names))
     lines.push(...lobby.names.map((name, i) => `${i + 1}. ${escapeMarkdown(name)}`));
@@ -23,7 +32,11 @@ function playerLines(lobby) {
 }
 
 /** The status message for `lobbies`, the region's open lobbies as the site lists them. */
-export function lobbyStatusMessage(site, region, lobbies) {
+export function lobbyStatusMessage(
+  site: Pick<Site, "liveUrl">,
+  region: string,
+  lobbies: Lobby[],
+): Message {
   const info = regionInfo(region);
   const active = lobbies.length > 0;
   const lines = [active ? "Status: **Active** ✅" : "Status: **Offline** ❌"];
@@ -38,11 +51,11 @@ export function lobbyStatusMessage(site, region, lobbies) {
         title: `${info.flag} ${info.label} Lobby Status`,
         url: site.liveUrl(info.id),
         description: lines.join("\n").slice(0, 4096),
-        color: active ? ACTIVE_COLOR : OFFLINE_COLOR,
+        color: active ? activeColor : offlineColor,
         footer: { text: "Watch it live on genjiball.us/live · Updates every minute" },
       },
     ],
-    allowed_mentions: NO_PINGS,
+    allowed_mentions: noPings,
   };
 }
 
@@ -50,7 +63,12 @@ export function lobbyStatusMessage(site, region, lobbies) {
  * On the cron, every minute: posts the status message if there's none (or it was deleted), else edits
  * it when what it shows changed. A site error leaves it as it was until the next minute.
  */
-export async function refreshLobbyStatus(env, discord, site, budget) {
+export async function refreshLobbyStatus(
+  env: Env,
+  discord: Discord,
+  site: Site,
+  budget: Budget,
+): Promise<void> {
   const channelId = setting(env, "LOBBY_STATUS_CHANNEL_ID");
   if (!channelId || budget() < 3) return;
   const region = regionOf(setting(env, "LOBBY_STATUS_REGION"));
@@ -60,7 +78,9 @@ export async function refreshLobbyStatus(env, discord, site, budget) {
     );
     return;
   }
-  const { lobbies = [] } = await site.lobbies(region);
+  const lobbies = await site.lobbies(region);
+  // Not found: an error like any other, and the message stays as it was.
+  if (!lobbies) throw new Error("the site has no /api/lobbies");
   const message = lobbyStatusMessage(site, region, lobbies);
   const shown = JSON.stringify(message);
   // `channel/message`: a new channel gets a new message.
@@ -73,7 +93,7 @@ export async function refreshLobbyStatus(env, discord, site, budget) {
       return;
     } catch (e) {
       // Deleted: posted again below. No access: said in the log, and tried again next minute.
-      if (e.status !== 404) throw e;
+      if (!(e instanceof DiscordError && e.status === 404)) throw e;
     }
   }
   try {

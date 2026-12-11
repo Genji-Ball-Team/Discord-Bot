@@ -1,0 +1,6 @@
+{
+  // The scripts run in Node only: Node's types without the Workers' (whose `process` is `any`).
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["."]
+}

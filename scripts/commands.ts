@@ -1,12 +1,27 @@
 // The slash commands, as Discord wants them: one /gr command with everything under it.
-// scripts/register.mjs sends them to Discord.
+// scripts/register.ts sends them to Discord.
 //
 // Tournaments are made on genjiball.us, not here.
 //
 // /gr stats is for everyone. The rest is Staff only: the bot checks for the STAFF_ROLE_ID role
-// (src/index.js) and answers anyone else "Only Staff can use this".
+// (src/index.ts) and answers anyone else "Only Staff can use this".
 
-const region = (required, description = "EU or NA") => ({
+/** A command or option, as Discord's API takes it. */
+interface CommandDefinition {
+  type?: number;
+  name: string;
+  description: string;
+  required?: boolean;
+  autocomplete?: boolean;
+  min_value?: number;
+  max_value?: number;
+  contexts?: number[];
+  channel_types?: number[];
+  choices?: { name: string; value: string }[];
+  options?: CommandDefinition[];
+}
+
+const region = (required: boolean, description = "EU or NA"): CommandDefinition => ({
   type: 3,
   name: "region",
   description,
@@ -17,7 +32,8 @@ const region = (required, description = "EU or NA") => ({
   ],
 });
 
-export const commands = [
+/** Every command the bot has: what `npm run register` sends. */
+export const commands: CommandDefinition[] = [
   {
     name: "gr",
     description: "Genji Ball Ranked",

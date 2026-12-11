@@ -14,7 +14,7 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "format": "prettier --write .",
-    "typecheck": "tsc",
+    "typecheck": "tsc && tsc -p test && tsc -p scripts",
     "lint": "prettier --check . && oxlint && gb-size",
     "test": "node --test test/*.test.ts",
     "check": "npm run typecheck && npm run lint && npm run test"
