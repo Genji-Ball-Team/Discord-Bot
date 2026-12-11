@@ -256,7 +256,7 @@ export function installFetch({
         auth: header(init, "Authorization"),
       });
       const asked = url.searchParams.get("region");
-      // The bot's sign-ups (genjiball-ranked src/tourney/botSignups.ts), on `siteSignups`.
+      // The bot's sign-ups (genjiball-ranked src/tourney/bot-signups.ts), on `siteSignups`.
       const bot = /^\/api\/bot\/tourneys\/(\d+)\/signups(?:\/(\d+|[a-z]\w*))?$/.exec(url.pathname);
       if (bot) {
         if (header(init, "Authorization") !== "Bearer site-token")
