@@ -82,7 +82,8 @@ export class Site {
       return await fetch(url, { ...init, signal: AbortSignal.timeout(this.timeoutMs) });
     } catch (e) {
       if (e?.name === "TimeoutError") throw new SiteError(0, `The site didn't answer ${what} within ${this.timeoutMs / 1000} s`);
-      throw e;
+      // No connection: the site didn't answer, like a timeout.
+      throw new SiteError(0, `The site didn't answer ${what}: ${e?.message ?? e}`);
     }
   }
 

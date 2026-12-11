@@ -828,6 +828,36 @@ test("a busy feed is read a page at a time and nothing is skipped", async () => 
   );
 });
 
+test("a match that keeps failing is skipped after 3 tries; one the site can't answer is kept", async () => {
+  const e = env();
+  const feed = { entries: [], details: new Map() };
+  let detailDown = false;
+  const calls = installFetch({ feed, siteDown: (url) => detailDown && url.pathname === "/api/matches/950" });
+  await cron(e, RESULTS_MINUTE);
+  // 950 can't be drawn (a bad answer from the site): it fails the same way every time.
+  const bad = tourneyMatch({ id: 950 });
+  feed.entries.push({ seq: 10, match: feedCopy(bad) }, { seq: 11, match: feedCopy(tourneyMatch({ id: 951 })) });
+  feed.details.set(950, { ...bad, players: 42 });
+  feed.details.set(951, tourneyMatch({ id: 951 }));
+  const posted = () => posts(calls, "results").map((p) => p.body.embeds[0].url.split("=")[1]);
+  await cron(e, RESULTS_MINUTE + 5 * 60_000);
+  await cron(e, RESULTS_MINUTE + 10 * 60_000);
+  assert.deepEqual(posted(), []);
+  await cron(e, RESULTS_MINUTE + 15 * 60_000);
+  assert.deepEqual(posted(), ["951"]);
+  assert.equal(await e.DB.prepare("SELECT 1 FROM bot_state WHERE key = 'match_feed_failure'").first(), null);
+
+  // The site failing for a match (a 500): retried every run, never skipped.
+  feed.details.set(950, tourneyMatch({ id: 950 }));
+  feed.entries.push({ seq: 12, match: feedCopy(bad) });
+  detailDown = true;
+  for (let i = 4; i <= 8; i++) await cron(e, RESULTS_MINUTE + i * 5 * 60_000);
+  assert.deepEqual(posted(), ["951"]);
+  detailDown = false;
+  await cron(e, RESULTS_MINUTE + 9 * 5 * 60_000);
+  assert.deepEqual(posted(), ["951", "950"]);
+});
+
 // ---------- leaderboard ----------
 
 test("leaderboard: EU default, NA tab, the full leaderboard's link instead of pages", async () => {

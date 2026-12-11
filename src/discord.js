@@ -92,7 +92,8 @@ async function send(token, method, path, body, auth) {
     });
   } catch (e) {
     if (e?.name === "TimeoutError") throw new DiscordError(0, `no answer to ${method} ${path} within ${REQUEST_TIMEOUT_MS / 1000} s`);
-    throw e;
+    // No connection: no answer, like a timeout.
+    throw new DiscordError(0, `no answer to ${method} ${path}: ${e?.message ?? e}`);
   }
 }
 

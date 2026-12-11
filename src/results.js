@@ -65,7 +65,7 @@ export async function getState(env, key) {
 }
 
 function setState(env, key, value) {
-  return env.DB.prepare("INSERT OR REPLACE INTO bot_state (key, value) VALUES (?, ?)").bind(key, String(value));
+  return env.DB.prepare("INSERT OR REPLACE INTO bot_state (key, value) VALUES (?, ?)").bind(key, String(value)).run();
 }
 
 async function removePost(env, discord, post) {
@@ -114,10 +114,22 @@ async function handleMatch(env, discord, site, channelId, item) {
     .run();
 }
 
+/** Times a match may fail before it's skipped, so one bad match can't hold up the feed. */
+const SKIP_AFTER_TRIES = 3;
+
+/**
+ * An error worth retrying as it is: no answer in time (or out of budget), a rate limit, or a server
+ * error, from the site or Discord. Those never count towards skipping a match: the site or Discord
+ * being down for a while mustn't lose results. Anything else (Discord refusing the post, a match the
+ * bot can't read) would fail the same way every time.
+ */
+const transient = (e) => typeof e?.status === "number" && (e.status === 0 || e.status === 429 || e.status >= 500);
+
 /**
  * Follows the match feed from where it left off. The first run only takes the current cursor, so
  * old matches aren't posted. A page is only started when the budget covers all of it, so the cursor
- * never moves past a match that wasn't handled.
+ * never moves past a match that wasn't handled. A match that fails stops the run (the next one tries
+ * the page again); after SKIP_AFTER_TRIES failures that aren't `transient`, it's logged and skipped.
  */
 export async function postResults(env, discord, site, budget) {
   const channelId = resultsChannel(env);
@@ -125,16 +137,35 @@ export async function postResults(env, discord, site, budget) {
   let cursor = await getState(env, "match_feed_cursor");
   if (cursor === null) {
     const start = await site.get("/api/matches", { after: "latest" });
-    if (start?.cursor !== undefined) await setState(env, "match_feed_cursor", start.cursor).run();
+    if (start?.cursor !== undefined) await setState(env, "match_feed_cursor", start.cursor);
     return;
   }
+  // The match that failed last, and how often: `{ id, tries }`.
+  let failure = JSON.parse((await getState(env, "match_feed_failure")) ?? "null");
   for (let page = 0; page < 4; page++) {
     if (budget() < FEED_PAGE * 2 + 3) return;
     const data = await site.get("/api/matches", { after: cursor, limit: FEED_PAGE });
     if (!data) return;
-    for (const item of data.matches ?? []) await handleMatch(env, discord, site, channelId, item);
+    for (const item of data.matches ?? []) {
+      try {
+        await handleMatch(env, discord, site, channelId, item);
+      } catch (e) {
+        if (transient(e)) throw e;
+        const tries = (failure?.id === item.id ? failure.tries : 0) + 1;
+        if (tries < SKIP_AFTER_TRIES) {
+          await setState(env, "match_feed_failure", JSON.stringify({ id: item.id, tries }));
+          throw e;
+        }
+        console.error(`results: skipping match ${item.id} after ${tries} tries`, e);
+      }
+    }
     cursor = data.cursor;
-    await setState(env, "match_feed_cursor", cursor).run();
+    await setState(env, "match_feed_cursor", cursor);
+    // Past the match that failed (handled or skipped): its count goes.
+    if (failure) {
+      await env.DB.prepare("DELETE FROM bot_state WHERE key = 'match_feed_failure'").run();
+      failure = null;
+    }
     if (!data.hasMore) return;
   }
 }

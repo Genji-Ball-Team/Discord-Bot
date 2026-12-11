@@ -137,6 +137,7 @@ export function installFetch({
       }
       const detail = /^\/api\/matches\/(\d+)$/.exec(url.pathname);
       if (detail) {
+        if (isDown(url)) return reply({ error: "internal" }, 500);
         const match = feed.details.get(Number(detail[1]));
         return match ? reply({ match }) : reply({ error: "not_found" }, 404);
       }
