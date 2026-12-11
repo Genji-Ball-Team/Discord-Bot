@@ -49,7 +49,7 @@ The bot follows the site's match feed (checked every 5 minutes; the site rates e
 
 ### The finished tourney as a picture
 
-When a tourney is marked done, the bot also posts it in `TOURNEY_RESULTS_CHANNEL_ID` (the ranked results channel, where the rank-ups go too): an embed with the same side line as the bot's other posts, the tourney's name and link, and a picture of its page on genjiball.us (the title, date, region and every lobby's winner and standings table, as on the site, without the host's in-game screenshot). Cloudflare's browser takes it: the `[browser]` binding in `wrangler.toml` (Browser Run's screenshot quick action, `src/screenshot.js`). No token or setup beyond deploying. The free plan's 10 browser minutes a day are plenty: a picture takes a few seconds. If the picture can't be taken, the embed is posted without it. The picture is taken once, when the standings come in: a lobby verified later isn't redrawn. The browser runs in UTC, so the start time on the picture is UTC.
+When a tourney is marked done, the bot also posts it in `TOURNEY_RESULTS_CHANNEL_ID` (the ranked results channel, where the rank-ups go too): an embed with the same side line as the bot's other posts, the tourney's name and link, and a picture of its page on genjiball.us (the title, date, region and every lobby's winner and standings table, as on the site, without the host's in-game screenshot). Cloudflare's browser takes it: the `[browser]` binding in `wrangler.toml` (Browser Run's screenshot quick action, `src/screenshot.ts`). No token or setup beyond deploying. The free plan's 10 browser minutes a day are plenty: a picture takes a few seconds. If the picture can't be taken, the embed is posted without it. The picture is taken once, when the standings come in: a lobby verified later isn't redrawn. The browser runs in UTC, so the start time on the picture is UTC.
 
 ## Duels
 
@@ -96,7 +96,7 @@ npm run deploy
 
 `deploy` first applies any new migration in `migrations/` to the live database, then deploys the Worker, so the new tables are there when the new code runs. (`npm run db:migrate:remote` applies the migrations without deploying; `npm run db:migrate:local` does the local database.) A schema change is a new file in `migrations/`; never edit one that was already merged.
 
-Changed the commands (`scripts/commands.js`)? Also `npm run register`: it asks for the bot token and puts the commands in the Genji Ball server (`DISCORD_GUILD_ID`), where they show up at once.
+Changed the commands (`scripts/commands.ts`)? Also `npm run register`: it asks for the bot token and puts the commands in the Genji Ball server (`DISCORD_GUILD_ID`), where they show up at once.
 
 ### One-time step for the existing production database
 
@@ -155,5 +155,5 @@ The database (`migrations/`): `tournaments`, `entrants`, `dm_channels` (DM chann
 - **Limits:** the free Cloudflare plan allows about 45 Discord requests a minute, so the bot sends about 20 Confirm DMs a minute: 100 within the 5 minutes.
 - **Fewer reads on the site:** player searches, profiles and the leaderboard are kept for a minute; the live boards share one drawing; the rank check only reads the tiers again when a match was rated (or hourly).
 - **Where everything comes from:** genjiball.us's public API. The only thing the bot changes there is the tourney sign-ups (with `SITE_TOKEN`).
-- `npm test` runs the tests (Node 22.5 or newer).
-- Working on the code? Read [AGENTS.md](AGENTS.md), and open a PR with the template: CI runs `npm test` on it.
+- `npm run check` checks the code and runs the tests (Node 22.18 or newer); `npm test` runs only the tests.
+- Working on the code? Read [AGENTS.md](AGENTS.md), and open a PR with the template: CI runs `npm run check` on it.
