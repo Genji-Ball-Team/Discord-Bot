@@ -7,7 +7,7 @@
 import { NO_PINGS, lostAccess } from "./discord.js";
 import { escapeMarkdown, regionInfo, regionOf } from "./site.js";
 import { setting } from "./time.js";
-import { getState } from "./results.js";
+import { getState, setState } from "./state.js";
 
 const ACTIVE_COLOR = 0x23a55a;
 const OFFLINE_COLOR = 0x80848e;
@@ -44,8 +44,6 @@ export function lobbyStatusMessage(site, region, lobbies) {
     allowed_mentions: NO_PINGS,
   };
 }
-
-const setState = (env, key, value) => env.DB.prepare("INSERT OR REPLACE INTO bot_state (key, value) VALUES (?, ?)").bind(key, value).run();
 
 /**
  * On the cron, every minute: posts the status message if there's none (or it was deleted), else edits

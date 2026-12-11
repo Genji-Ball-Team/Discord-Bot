@@ -227,6 +227,13 @@ export function tierColor(tier) {
   return (r << 16) | (g << 8) | b;
 }
 
+/** A rating change: +12, −8 (a real minus sign), ±0. */
+export function signed(n) {
+  if (n > 0) return `+${n}`;
+  if (n < 0) return `−${-n}`;
+  return "±0";
+}
+
 /** Discord markdown can't break out of a name. */
 export function escapeMarkdown(text) {
   return String(text).replace(/([\\*_~`|>#[\]()-])/g, "\\$1");

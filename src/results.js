@@ -9,18 +9,13 @@
 // A later recompute that moves ratings isn't in the feed, so a post keeps the numbers it was made with.
 
 import { NO_PINGS, EMBED_COLOR, lostAccess } from "./discord.js";
-import { escapeMarkdown, regionInfo } from "./site.js";
+import { escapeMarkdown, regionInfo, signed } from "./site.js";
+import { getState, setState } from "./state.js";
 import { discordTime, setting } from "./time.js";
 
 const resultsChannel = (env) => setting(env, "RESULTS_CHANNEL_ID");
 /** Matches per feed page: each may cost a site request and a Discord one. */
 const FEED_PAGE = 5;
-
-function signed(n) {
-  if (n > 0) return `+${n}`;
-  if (n < 0) return `−${-n}`;
-  return "±0";
-}
 
 function ratingText(p) {
   if (p.ratingAfter === null || p.ratingAfter === undefined) return "not rated";
@@ -58,15 +53,6 @@ export function resultsPost(site, match) {
 }
 
 const isRated = (m) => (m.players ?? []).some((p) => p.ratingAfter !== null && p.ratingAfter !== undefined);
-
-/** A value from bot_state, or null. */
-export async function getState(env, key) {
-  return (await env.DB.prepare("SELECT value FROM bot_state WHERE key = ?").bind(key).first())?.value ?? null;
-}
-
-function setState(env, key, value) {
-  return env.DB.prepare("INSERT OR REPLACE INTO bot_state (key, value) VALUES (?, ?)").bind(key, String(value)).run();
-}
 
 async function removePost(env, discord, post) {
   await discord.deleteMessage(post.channel_id, post.message_id).catch((e) => {

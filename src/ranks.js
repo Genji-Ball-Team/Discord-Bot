@@ -14,7 +14,7 @@
 // src/site/titles.ts), and `/gr leaderboard` from the site's `/api/titles`.
 
 import { MEMBERS_PAGE, NO_PINGS, lostAccess } from "./discord.js";
-import { getState } from "./results.js";
+import { getState } from "./state.js";
 import { DEFAULT_REGION, escapeMarkdown, shownTier } from "./site.js";
 import { minutes, setting } from "./time.js";
 

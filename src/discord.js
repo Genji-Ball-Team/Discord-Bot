@@ -19,6 +19,9 @@ export const EPHEMERAL = 64;
 /** Most members one list call returns. */
 export const MEMBERS_PAGE = 1000;
 
+/** Discord's limit for a message's text. */
+export const MESSAGE_MAX = 2000;
+
 /** Nobody gets a notification from a message sent with this. */
 export const NO_PINGS = { parse: [] };
 

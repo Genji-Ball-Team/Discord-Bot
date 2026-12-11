@@ -18,7 +18,7 @@
 // the site's, names typed on the tourney's page included. Registrations from before SITE_TOKEN are
 // sent on the sync. Without SITE_TOKEN the bot keeps its own list, as before.
 
-import { NO_PINGS, EMBED_COLOR, lostAccess } from "./discord.js";
+import { MESSAGE_MAX, NO_PINGS, EMBED_COLOR, lostAccess } from "./discord.js";
 import { tourneyScreenshot } from "./screenshot.js";
 import { REGIONS, Site, escapeMarkdown, regionInfo, signsUp } from "./site.js";
 import { discordTime, minutes, setting } from "./time.js";
@@ -26,7 +26,6 @@ import { discordTime, minutes, setting } from "./time.js";
 const confirmMinutes = (env) => minutes(env.CONFIRM_MINUTES);
 const signupChannel = (env) => setting(env, "TOURNEY_CHANNEL_ID");
 const tourneyResultsChannel = (env) => setting(env, "TOURNEY_RESULTS_CHANNEL_ID");
-const MESSAGE_MAX = 2000;
 /** How long after the start the bot still looks for the standings on the site. */
 const RESULTS_WINDOW_SECONDS = 3 * 24 * 3600;
 
