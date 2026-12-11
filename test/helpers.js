@@ -77,6 +77,8 @@ export function installFetch({
 } = {}) {
   const calls = [];
   let nextId = 5000;
+  // `siteDown`: the whole site, or the requests a function picks (by URL).
+  const isDown = (url) => (typeof siteDown === "function" ? siteDown(url) : siteDown);
   // A new fake site: nothing from the last test's is cached.
   clearSiteCache();
   globalThis.fetch = async (input, init = {}) => {
@@ -94,7 +96,7 @@ export function installFetch({
       const bot = /^\/api\/bot\/tourneys\/(\d+)\/signups(?:\/(\d+|[a-z]\w*))?$/.exec(url.pathname);
       if (bot) {
         if (init.headers?.Authorization !== "Bearer site-token") return reply({ error: "unauthorized" }, 401);
-        if (siteDown) return reply({ error: "internal" }, 500);
+        if (isDown(url)) return reply({ error: "internal" }, 500);
         const tourney = siteTourneys.get(Number(bot[1]));
         if (!tourney) return reply({ error: "not_found" }, 404);
         const list = signupsOf(siteSignups, tourney.id);
@@ -139,7 +141,7 @@ export function installFetch({
         return match ? reply({ match }) : reply({ error: "not_found" }, 404);
       }
       if (url.pathname === "/api/tourneys") {
-        if (siteDown) return reply({ error: "internal" }, 500);
+        if (isDown(url)) return reply({ error: "internal" }, 500);
         const mine = [...siteTourneys.values()]
           .filter((t) => t.region === (url.searchParams.get("region") ?? "eu"))
           .map((t) => ({ ...t, signups: { open: t.status === "scheduled", count: signupsOf(siteSignups, t.id).filter((s) => !s.removed).length } }));
@@ -152,18 +154,18 @@ export function installFetch({
         return reply({ players: ids.filter((id) => tiers.has(id)).map((id) => ({ id, ...tiers.get(id) })) });
       }
       if (url.pathname === "/api/lobbies") {
-        if (siteDown) return reply({ error: "internal" }, 500);
+        if (isDown(url)) return reply({ error: "internal" }, 500);
         return reply({ region: url.searchParams.get("region"), lobbies: lobbies[url.searchParams.get("region")] ?? [] });
       }
       if (url.pathname === "/api/duels") {
-        if (siteDown) return reply({ error: "internal" }, 500);
+        if (isDown(url)) return reply({ error: "internal" }, 500);
         const list = [...(duels[url.searchParams.get("region")] ?? [])].sort((a, b) => b.id - a.id);
         return reply({ region: url.searchParams.get("region"), hasMore: list.length > 30, duels: list.slice(0, 30) });
       }
       if (url.pathname === "/api/titles") return reply({ region: url.searchParams.get("region"), titles: titles[url.searchParams.get("region")] ?? [] });
       const pub = /^\/api\/tourneys\/(\d+)$/.exec(url.pathname);
       if (pub) {
-        if (siteDown) return reply({ error: "internal" }, 500);
+        if (isDown(url)) return reply({ error: "internal" }, 500);
         const tourney = siteTourneys.get(Number(pub[1]));
         return tourney ? reply({ tourney }) : reply({ error: "not_found" }, 404);
       }

@@ -200,35 +200,45 @@ export async function syncTourneys(env, discord, site, budget, nowMs = Date.now(
   const now = Math.floor(nowMs / 1000);
   for (const region of Object.keys(REGIONS)) {
     if (budget() < 4) return;
-    const data = await site.tourneys(region);
-    if (!data) continue;
-    const upcoming = data.upcoming ?? [];
-    const onSite = new Map([...(data.past ?? []), ...upcoming].map((t) => [t.id, t]));
-    const { results } = await env.DB.prepare("SELECT * FROM tournaments WHERE region = ? AND starts_at > ?").bind(region, now - 30 * 24 * 3600).all();
-    const known = new Map(results.map((r) => [r.id, r]));
-
-    for (const st of upcoming) {
-      if (known.has(st.id) || st.status !== "scheduled" || toUnix(st.startsAt) <= now) continue;
-      if (budget() < 3) return;
-      await postNew(env, discord, channelId, region, st, nowMs);
+    // Each region apart: an error in one (the site down for EU) doesn't hold up the other.
+    try {
+      await syncRegion(env, discord, site, budget, channelId, region, now, nowMs);
+    } catch (e) {
+      console.error(`tourney sync ${region}`, e);
     }
+  }
+}
 
-    for (const t of results) {
-      if (t.phase !== "open" && t.phase !== "confirming") continue;
-      if (budget() < 3) return;
-      let st = onSite.get(t.id);
-      if (!st) {
-        // Not in the lists: look it up. A site error leaves it alone; only a 404 (deleted) cancels.
-        const found = await site.tourney(t.id).catch(() => undefined);
-        if (found === undefined) continue;
-        st = found?.tourney ?? null;
-      }
-      if (!st || st.status === "cancelled") await cancelHere(env, discord, t);
-      else {
-        if (st.name !== t.name || toUnix(st.startsAt) !== t.starts_at) await moveHere(env, discord, t, st, now);
-        if (t.channel_id !== channelId && budget() >= 3) await moveChannel(env, discord, t, channelId);
-        if (signsUp(env)) await followSignups(env, discord, site, t, st, budget);
-      }
+/** One region's tourneys. */
+async function syncRegion(env, discord, site, budget, channelId, region, now, nowMs) {
+  const data = await site.tourneys(region);
+  if (!data) return;
+  const upcoming = data.upcoming ?? [];
+  const onSite = new Map([...(data.past ?? []), ...upcoming].map((t) => [t.id, t]));
+  const { results } = await env.DB.prepare("SELECT * FROM tournaments WHERE region = ? AND starts_at > ?").bind(region, now - 30 * 24 * 3600).all();
+  const known = new Map(results.map((r) => [r.id, r]));
+
+  for (const st of upcoming) {
+    if (known.has(st.id) || st.status !== "scheduled" || toUnix(st.startsAt) <= now) continue;
+    if (budget() < 3) return;
+    await postNew(env, discord, channelId, region, st, nowMs);
+  }
+
+  for (const t of results) {
+    if (t.phase !== "open" && t.phase !== "confirming") continue;
+    if (budget() < 3) return;
+    let st = onSite.get(t.id);
+    if (!st) {
+      // Not in the lists: look it up. A site error leaves it alone; only a 404 (deleted) cancels.
+      const found = await site.tourney(t.id).catch(() => undefined);
+      if (found === undefined) continue;
+      st = found?.tourney ?? null;
+    }
+    if (!st || st.status === "cancelled") await cancelHere(env, discord, t);
+    else {
+      if (st.name !== t.name || toUnix(st.startsAt) !== t.starts_at) await moveHere(env, discord, t, st, now);
+      if (t.channel_id !== channelId && budget() >= 3) await moveChannel(env, discord, t, channelId);
+      if (signsUp(env)) await followSignups(env, discord, site, t, st, budget);
     }
   }
 }
@@ -715,29 +725,39 @@ export async function runTournaments(env, discord, site, budget, nowMs = Date.no
   // 4: the most a tourney takes, its standings (the site, the post, the picture and its upload).
   for (const t of results) {
     if (budget() < 4) return;
-    if (t.phase === "open") {
-      // Confirming starts: queue a DM for everyone not confirmed yet (and still on the site's list).
-      if (signsUp(env)) await dropRemoved(env, site, t);
-      await env.DB.batch([
-        env.DB.prepare("UPDATE tournaments SET phase = 'confirming' WHERE id = ?").bind(t.id),
-        env.DB.prepare("UPDATE entrants SET dm_status = 'pending' WHERE tournament_id = ? AND confirmed = 0 AND dm_status = 'none'").bind(t.id),
-      ]);
-      t.phase = "confirming";
-      await refreshPost(env, discord, t);
+    // One tourney's error (a post Discord refuses, a bad answer from the site) is logged and retried
+    // next minute: it mustn't hold up the others' DMs and lists.
+    try {
+      await runTourney(env, discord, site, t, budget, now);
+    } catch (e) {
+      console.error(`tourney ${t.id}`, e);
     }
-    if (t.phase === "confirming") {
-      if (now >= t.starts_at) {
-        // Last look at the site before the list goes out: it may have been moved, cancelled or
-        // deleted (null) since the last sync. If the site can't answer, start as planned.
-        const found = await site.tourney(t.id).catch(() => undefined);
-        const st = found?.tourney;
-        if (found === null || st?.status === "cancelled") await cancelHere(env, discord, t);
-        else if (st && toUnix(st.startsAt) > now) await moveHere(env, discord, t, st, now);
-        else await start(env, discord, site, t, budget);
-      }
-      else await sendConfirmDms(env, discord, t, budget);
-    } else if (t.phase === "started") {
-      await postStandings(env, discord, site, t);
-    }
+  }
+}
+
+/** One tourney's step this minute: confirming starts, the DMs, the list, or the standings. */
+async function runTourney(env, discord, site, t, budget, now) {
+  if (t.phase === "open") {
+    // Confirming starts: queue a DM for everyone not confirmed yet (and still on the site's list).
+    if (signsUp(env)) await dropRemoved(env, site, t);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE tournaments SET phase = 'confirming' WHERE id = ?").bind(t.id),
+      env.DB.prepare("UPDATE entrants SET dm_status = 'pending' WHERE tournament_id = ? AND confirmed = 0 AND dm_status = 'none'").bind(t.id),
+    ]);
+    t.phase = "confirming";
+    await refreshPost(env, discord, t);
+  }
+  if (t.phase === "confirming") {
+    if (now >= t.starts_at) {
+      // Last look at the site before the list goes out: it may have been moved, cancelled or
+      // deleted (null) since the last sync. If the site can't answer, start as planned.
+      const found = await site.tourney(t.id).catch(() => undefined);
+      const st = found?.tourney;
+      if (found === null || st?.status === "cancelled") await cancelHere(env, discord, t);
+      else if (st && toUnix(st.startsAt) > now) await moveHere(env, discord, t, st, now);
+      else await start(env, discord, site, t, budget);
+    } else await sendConfirmDms(env, discord, t, budget);
+  } else if (t.phase === "started") {
+    await postStandings(env, discord, site, t);
   }
 }

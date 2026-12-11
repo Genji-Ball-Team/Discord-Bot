@@ -479,6 +479,30 @@ test("a DM error stops the run, but nobody gets their DM twice", async () => {
   assert.equal(calls.filter((c) => c.method === "POST" && c.path === "/channels/dm-p1/messages").length, 1);
 });
 
+test("one tourney's error doesn't hold up another's DMs", async () => {
+  const e = env();
+  const siteTourneys = new Map();
+  // p1's DM fails with a 500: that tourney's step throws.
+  const calls = installFetch({ siteTourneys, discordDown: ({ method, path }) => method === "POST" && path === "/channels/dm-p1/messages" });
+  const first = siteTourney(siteTourneys, { startsAt: new Date(START - 60_000).toISOString() });
+  const second = siteTourney(siteTourneys, { name: "EU FFA 2" });
+  await cron(e, NOW);
+  await send(e, press(`gr:reg:${first.id}`, player("p1")));
+  await send(e, press(`gr:reg:${second.id}`, player("p2")));
+  await cron(e, START - 5 * 60_000);
+  assert.equal(calls.filter((c) => c.method === "POST" && c.path === "/channels/dm-p2/messages").length, 1);
+});
+
+test("a site error in one region's sync doesn't hold up the other's", async () => {
+  const e = env();
+  const siteTourneys = new Map();
+  const calls = installFetch({ siteTourneys, siteDown: (url) => url.pathname === "/api/tourneys" && url.searchParams.get("region") === "eu" });
+  siteTourney(siteTourneys);
+  siteTourney(siteTourneys, { name: "NA FFA", region: "na" });
+  await cron(e, NOW);
+  assert.deepEqual(posts(calls, "signups").map((p) => p.body.embeds[0].title), ["🏆 NA FFA"]);
+});
+
 test("deleted on the site just before the start: cancelled, no list", async () => {
   const e = env();
   const siteTourneys = new Map();
