@@ -7,7 +7,7 @@
 import { NO_PINGS, lostAccess } from "./discord.js";
 import { escapeMarkdown, regionInfo, regionOf } from "./site.js";
 import { setting } from "./time.js";
-import { getState } from "./results.js";
+import { getState, setState } from "./state.js";
 
 const ACTIVE_COLOR = 0x23a55a;
 const OFFLINE_COLOR = 0x80848e;
@@ -45,8 +45,6 @@ export function lobbyStatusMessage(site, region, lobbies) {
   };
 }
 
-const setState = (env, key, value) => env.DB.prepare("INSERT OR REPLACE INTO bot_state (key, value) VALUES (?, ?)").bind(key, value).run();
-
 /**
  * On the cron, every minute: posts the status message if there's none (or it was deleted), else edits
  * it when what it shows changed. A site error leaves it as it was until the next minute.
@@ -54,7 +52,11 @@ const setState = (env, key, value) => env.DB.prepare("INSERT OR REPLACE INTO bot
 export async function refreshLobbyStatus(env, discord, site, budget) {
   const channelId = setting(env, "LOBBY_STATUS_CHANNEL_ID");
   if (!channelId || budget() < 3) return;
-  const region = regionOf(setting(env, "LOBBY_STATUS_REGION") || "eu");
+  const region = regionOf(setting(env, "LOBBY_STATUS_REGION"));
+  if (!region) {
+    console.error(`lobby status: LOBBY_STATUS_REGION "${setting(env, "LOBBY_STATUS_REGION")}" isn't a region the bot knows`);
+    return;
+  }
   const { lobbies = [] } = await site.lobbies(region);
   const message = lobbyStatusMessage(site, region, lobbies);
   const shown = JSON.stringify(message);

@@ -19,6 +19,9 @@ export const EPHEMERAL = 64;
 /** Most members one list call returns. */
 export const MEMBERS_PAGE = 1000;
 
+/** Discord's limit for a message's text. */
+export const MESSAGE_MAX = 2000;
+
 /** Nobody gets a notification from a message sent with this. */
 export const NO_PINGS = { parse: [] };
 
@@ -92,7 +95,8 @@ async function send(token, method, path, body, auth) {
     });
   } catch (e) {
     if (e?.name === "TimeoutError") throw new DiscordError(0, `no answer to ${method} ${path} within ${REQUEST_TIMEOUT_MS / 1000} s`);
-    throw e;
+    // No connection: no answer, like a timeout.
+    throw new DiscordError(0, `no answer to ${method} ${path}: ${e?.message ?? e}`);
   }
 }
 

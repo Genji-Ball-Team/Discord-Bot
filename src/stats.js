@@ -1,15 +1,16 @@
 // /gr stats: one player's rating and stats from the site, and the name autocomplete.
 
 import { NO_PINGS } from "./discord.js";
-import { REGIONS, escapeMarkdown, regionOf, shownTier, tierColor } from "./site.js";
+import { DEFAULT_REGION, escapeMarkdown, regionInfo, regionOf, shownTier, tierColor, unknownRegion } from "./site.js";
 
 /** From 3 letters: each search reads every alias on the site, and 2 letters match half the players. */
 const AUTOCOMPLETE_FROM = 3;
 
 export async function autocompletePlayers(site, text, regionValue) {
   const query = (text ?? "").trim();
-  if (query.length < AUTOCOMPLETE_FROM) return [];
-  const data = await site.search(query, regionValue ? regionOf(regionValue) : undefined).catch(() => null);
+  const region = regionValue ? regionOf(regionValue) : undefined;
+  if (query.length < AUTOCOMPLETE_FROM || region === null) return [];
+  const data = await site.search(query, region).catch(() => null);
   return (data?.players ?? []).slice(0, 25).map((p) => {
     const rating = p.rating === null || p.rating === undefined ? "unrated" : `${Math.round(p.rating)}${shownTier(p) ? ` ${shownTier(p).label}` : ""}`;
     const alias = p.matchedAlias ? ` (was ${p.matchedAlias})` : "";
@@ -28,15 +29,22 @@ export async function resolvePlayer(site, value, region) {
   return (exact ?? players[0])?.id ?? null;
 }
 
+/**
+ * A name inside a code span: markdown escapes don't work there, so a backtick would end the span.
+ * It shows as a look-alike (ˋ) instead.
+ */
+const inCode = (text) => String(text).replace(/`/g, "ˋ");
+
 const pct = (part, whole) => (whole ? `${Math.round((part / whole) * 100)}%` : "—");
 const num = (n) => (n === null || n === undefined ? "—" : Math.round(n).toLocaleString("en-US"));
 
 export async function renderStats(site, playerValue, regionValue) {
   const asked = regionValue ? regionOf(regionValue) : null;
+  if (regionValue && !asked) return { content: unknownRegion(regionValue) };
   const id = await resolvePlayer(site, playerValue, asked ?? undefined);
   if (!id) return { content: `I couldn't find a player called **${escapeMarkdown(String(playerValue).slice(0, 50))}**.` };
 
-  let region = asked ?? "eu";
+  let region = asked ?? DEFAULT_REGION;
   let profile = await site.player(id, region);
   if (!profile) return { content: "That player isn't on the site." };
   if (!asked && !profile.player.rating && profile.player.regions?.length) {
@@ -48,7 +56,7 @@ export async function renderStats(site, playerValue, regionValue) {
   const p = profile.player;
   const r = p.rating;
   const s = stats?.stats;
-  const info = REGIONS[region];
+  const info = regionInfo(region);
   const fields = [];
   if (r) {
     fields.push(
@@ -83,7 +91,7 @@ export async function renderStats(site, playerValue, regionValue) {
   }
   if (p.regions?.length > 1) {
     const other = p.regions.find((x) => x !== region);
-    if (other) fields.push({ name: "​", value: `Also ranked in ${REGIONS[other]?.label ?? other}: \`/gr stats player:${p.name} region:${other}\``, inline: false });
+    if (other) fields.push({ name: "​", value: `Also ranked in ${regionInfo(other).label}: \`/gr stats player:${inCode(p.name)} region:${other}\``, inline: false });
   }
   const aliases = (p.aliases ?? []).filter((a) => a !== p.name).slice(0, 5);
   return {
@@ -91,7 +99,7 @@ export async function renderStats(site, playerValue, regionValue) {
       {
         title: `${p.name} — ${info.label}`,
         url: site.playerUrl(p.id, region),
-        description: aliases.length ? `Also known as ${aliases.map((a) => `\`${a}\``).join(", ")}` : undefined,
+        description: aliases.length ? `Also known as ${aliases.map((a) => `\`${inCode(a)}\``).join(", ")}` : undefined,
         color: tierColor(shownTier(r)),
         fields,
         footer: { text: r?.inactiveSince ? "Inactive · genjiball.us" : "genjiball.us" },

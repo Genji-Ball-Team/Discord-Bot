@@ -14,8 +14,8 @@
 // src/site/titles.ts), and `/gr leaderboard` from the site's `/api/titles`.
 
 import { MEMBERS_PAGE, NO_PINGS, lostAccess } from "./discord.js";
-import { getState } from "./results.js";
-import { escapeMarkdown, shownTier } from "./site.js";
+import { getState } from "./state.js";
+import { DEFAULT_REGION, escapeMarkdown, shownTier } from "./site.js";
 import { minutes, setting } from "./time.js";
 
 export const rankMinutes = (env) => minutes(env.RANK_REFRESH_MINUTES);
@@ -216,7 +216,6 @@ export async function listTitles(env) {
   return { titles: results };
 }
 
-/** Linked Discord users by site player id, for the leaderboard's @mentions. */
 /**
  * The role each rank and title shows as on the leaderboards, by label: the rank roles, Unranked's, and
  * LEADERBOARD_TITLE_ROLES for God and Demigod (one role each, not the per-region ones Staff give).
@@ -262,7 +261,7 @@ export async function link(env, discord, site, { userId, has, playerId }, nowMs 
   await env.DB.prepare("INSERT OR REPLACE INTO links (user_id, player_id, name, rank, peak_rank, linked_at) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(userId, player.playerId, player.name ?? "", rank, rank, nowMs)
     .run();
-  return `Linked <@${userId}> to ${name} (${site.playerUrl(player.playerId, Object.keys(player.regions)[0] ?? "eu")}). Rank role: **${rank || "Unranked"}**.`;
+  return `Linked <@${userId}> to ${name} (${site.playerUrl(player.playerId, Object.keys(player.regions)[0] ?? DEFAULT_REGION)}). Rank role: **${rank || "Unranked"}**.`;
 }
 
 /** /gr unlink: takes the link and the rank role away, back to Unranked. */

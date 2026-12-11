@@ -104,3 +104,14 @@ test("lobby status: off without a channel, and shows NA when set", async () => {
   assert.equal(embed.title, "🇺🇸 NA Lobby Status");
   assert.match(embed.description, /1\. B/);
 });
+
+test("lobby status: the region setting in capitals counts, an unknown one shows nothing (not EU)", async () => {
+  let calls = installFetch({ lobbies: { na: [lobby(["B"])] } });
+  await cron({ ...env(), LOBBY_STATUS_REGION: " NA " });
+  assert.equal(embedOf(posts(calls)[0]).title, "🇺🇸 NA Lobby Status");
+
+  calls = installFetch({ lobbies: { eu: [lobby(["A"])] } });
+  await cron({ ...env(), LOBBY_STATUS_REGION: "asia" });
+  assert.ok(!calls.some((c) => c.site && c.path.startsWith("/api/lobbies")));
+  assert.equal(posts(calls).length, 0);
+});

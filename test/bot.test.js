@@ -4,11 +4,11 @@ import { mock, test } from "node:test";
 import { commands } from "../scripts/commands.js";
 import worker, { optionsOf } from "../src/index.js";
 import { parseButton, renderLeaderboard } from "../src/leaderboard.js";
-import { Site } from "../src/site.js";
+import { Site, regionInfo, regionOf } from "../src/site.js";
 import { Discord } from "../src/discord.js";
-import { listMessages, runTournaments, signup } from "../src/tournament.js";
+import { listMessages, resultsMessage, runTournaments, signup } from "../src/tournament.js";
 import { resultsPost } from "../src/results.js";
-import { autocompletePlayers } from "../src/stats.js";
+import { autocompletePlayers, renderStats } from "../src/stats.js";
 import { minutes } from "../src/time.js";
 import { ENV, STAFF, fakeBrowser, fakeCtx, fakeD1, installFetch } from "./helpers.js";
 
@@ -417,6 +417,23 @@ test("a long list is split under 2,000 characters", () => {
   assert.deepEqual(listMessages({ name: "X" }, []), ["📋 **X** · **0 confirmed players**\nNobody confirmed, so this tournament has no players."]);
 });
 
+test("standings past Discord's embed limits are cut, saying how many lobbies are left out", () => {
+  const site = new Site(ENV);
+  const standings = Array.from({ length: 12 }, (_, i) => ({ place: i + 1, name: `A_Very_Long_Player_Name_${i}`.padEnd(40, "x"), wins: 3, kills: 10 }));
+  const lobbies = Array.from({ length: 30 }, (_, i) => ({ label: i === 0 ? "" : `Lobby ${i + 1}`, verified: true, standings }));
+  const embed = resultsMessage(site, { id: 7, name: "EU FFA", status: "done", lobbies }).embeds[0];
+  const size = embed.title.length + embed.description.length + embed.footer.text.length + embed.fields.reduce((n, f) => n + f.name.length + f.value.length, 0);
+  assert.ok(size <= 6000, `embed is ${size} characters`);
+  assert.ok(embed.fields.length < 25);
+  assert.ok(embed.fields.every((f) => f.name && f.value && f.value.length <= 1024));
+  assert.equal(embed.fields[0].name, "Lobby 1 · ✅ verified");
+  assert.equal(embed.description, `…and ${30 - embed.fields.length} more lobbies: open the tourney on genjiball.us for all the standings.`);
+  // A few lobbies: all of them, no line.
+  const small = resultsMessage(site, { id: 7, name: "EU FFA", status: "done", lobbies: lobbies.slice(1, 3) }).embeds[0];
+  assert.equal(small.fields.length, 2);
+  assert.equal(small.description, undefined);
+});
+
 test("a list the run can't send whole waits for the next run, and is posted once", async () => {
   const e = env();
   const siteTourneys = new Map();
@@ -445,6 +462,63 @@ test("a list the run can't send whole waits for the next run, and is posted once
   await cron(e, START + 60_000);
   // Three messages, each tried twice.
   assert.equal(lists(), 6);
+  assert.equal((await e.DB.prepare("SELECT phase FROM tournaments WHERE id = ?").bind(t.id).first()).phase, "started");
+});
+
+test("a list cut off halfway carries on where it stopped, and a channel without access is tried again", async () => {
+  const e = env();
+  const siteTourneys = new Map();
+  let failNext = 0;
+  let noAccess = false;
+  const listPost = ({ method, path }) => method === "POST" && path === "/channels/signups/messages";
+  // The third list message fails once (a 500: a POST isn't retried); or every post is refused (404).
+  const calls = installFetch({
+    siteTourneys,
+    discordDown: (c) => listPost(c) && (noAccess ? 404 : failNext > 0 && --failNext === 0),
+  });
+  const t = siteTourney(siteTourneys);
+  await cron(e, NOW);
+  for (let i = 0; i < 180; i++) {
+    e.DB.raw.prepare("INSERT INTO entrants (tournament_id, user_id, name, registered_at, confirmed) VALUES (?, ?, 'x', ?, 1)").run(t.id, `1234567890123456${String(i).padStart(3, "0")}`, i);
+  }
+  e.DB.raw.prepare("UPDATE tournaments SET phase = 'confirming' WHERE id = ?").run(t.id);
+  failNext = 3;
+  await cron(e, START);
+  await cron(e, START + 60_000);
+  const [m1, m2, m3, again] = posts(calls, "signups").slice(1).map((p) => p.body.content);
+  assert.equal(m3, again);
+  assert.deepEqual([m1, m2, m3], listMessages(t, Array.from({ length: 180 }, (_, i) => `1234567890123456${String(i).padStart(3, "0")}`)));
+  assert.equal(posts(calls, "signups").length, 5);
+  // The list's id is its first message's, for the standings to answer.
+  const row = await e.DB.prepare("SELECT phase, list_message_id, list_pending FROM tournaments WHERE id = ?").bind(t.id).first();
+  assert.deepEqual({ ...row }, { phase: "started", list_message_id: "5001", list_pending: null });
+
+  // No access to the channel at the start: tried again next minute, then posted.
+  const u = siteTourney(siteTourneys, { name: "EU FFA 2" });
+  await cron(e, NOW + 5 * 60_000);
+  await send(e, press(`gr:reg:${u.id}`, player("p1")));
+  e.DB.raw.prepare("UPDATE entrants SET confirmed = 1 WHERE tournament_id = ?").run(u.id);
+  e.DB.raw.prepare("UPDATE tournaments SET phase = 'confirming' WHERE id = ?").run(u.id);
+  noAccess = true;
+  await cron(e, START);
+  assert.equal((await e.DB.prepare("SELECT phase FROM tournaments WHERE id = ?").bind(u.id).first()).phase, "confirming");
+  noAccess = false;
+  await cron(e, START + 2 * 60_000);
+  assert.match(posts(calls, "signups").at(-1).body.content, /EU FFA 2.*\n1\. <@p1>/);
+  assert.equal((await e.DB.prepare("SELECT phase FROM tournaments WHERE id = ?").bind(u.id).first()).phase, "started");
+});
+
+test("a list the bot can't post for an hour is given up", async () => {
+  const e = env();
+  const siteTourneys = new Map();
+  installFetch({ siteTourneys, discordDown: ({ method, path }) => method === "POST" && path === "/channels/signups/messages" && 404 });
+  const t = siteTourney(siteTourneys);
+  e.DB.raw
+    .prepare("INSERT INTO tournaments (id, region, name, starts_at, channel_id, phase, created_by, created_at) VALUES (?, 'eu', 'EU FFA Tournament', ?, 'signups', 'confirming', 'site', 0)")
+    .run(t.id, START / 1000);
+  await cron(e, START + 30 * 60_000);
+  assert.equal((await e.DB.prepare("SELECT phase FROM tournaments WHERE id = ?").bind(t.id).first()).phase, "confirming");
+  await cron(e, START + 61 * 60_000);
   assert.equal((await e.DB.prepare("SELECT phase FROM tournaments WHERE id = ?").bind(t.id).first()).phase, "started");
 });
 
@@ -477,6 +551,45 @@ test("a DM error stops the run, but nobody gets their DM twice", async () => {
   await cron(e, START - 5 * 60_000);
   await cron(e, START - 4 * 60_000);
   assert.equal(calls.filter((c) => c.method === "POST" && c.path === "/channels/dm-p1/messages").length, 1);
+});
+
+test("one tourney's error doesn't hold up another's DMs", async () => {
+  const e = env();
+  const siteTourneys = new Map();
+  // p1's DM fails with a 500: that tourney's step throws.
+  const calls = installFetch({ siteTourneys, discordDown: ({ method, path }) => method === "POST" && path === "/channels/dm-p1/messages" });
+  const first = siteTourney(siteTourneys, { startsAt: new Date(START - 60_000).toISOString() });
+  const second = siteTourney(siteTourneys, { name: "EU FFA 2" });
+  await cron(e, NOW);
+  await send(e, press(`gr:reg:${first.id}`, player("p1")));
+  await send(e, press(`gr:reg:${second.id}`, player("p2")));
+  await cron(e, START - 5 * 60_000);
+  assert.equal(calls.filter((c) => c.method === "POST" && c.path === "/channels/dm-p2/messages").length, 1);
+});
+
+test("a site error in one region's sync doesn't hold up the other's", async () => {
+  const e = env();
+  const siteTourneys = new Map();
+  const calls = installFetch({ siteTourneys, siteDown: (url) => url.pathname === "/api/tourneys" && url.searchParams.get("region") === "eu" });
+  siteTourney(siteTourneys);
+  siteTourney(siteTourneys, { name: "NA FFA", region: "na" });
+  await cron(e, NOW);
+  assert.deepEqual(posts(calls, "signups").map((p) => p.body.embeds[0].title), ["🏆 NA FFA"]);
+});
+
+test("Register while confirming says whether the Confirm DM went out or the DMs are closed", async () => {
+  const e = env();
+  const siteTourneys = new Map();
+  installFetch({ siteTourneys, closedDms: new Set(["p3"]) });
+  const t = siteTourney(siteTourneys);
+  await cron(e, NOW);
+  await send(e, press(`gr:reg:${t.id}`, player("p1")));
+  await send(e, press(`gr:reg:${t.id}`, player("p3")));
+  await cron(e, START - 5 * 60_000);
+  assert.match((await send(e, press(`gr:reg:${t.id}`, player("p1")))).data.content, /press \*\*Confirm\*\* in the DM I sent you/);
+  const closed = (await send(e, press(`gr:reg:${t.id}`, player("p3")))).data.content;
+  assert.match(closed, /couldn't DM you the \*\*Confirm\*\* button .* so you aren't on the list/);
+  assert.doesNotMatch(closed, /in the DM I sent you/);
 });
 
 test("deleted on the site just before the start: cancelled, no list", async () => {
@@ -787,7 +900,96 @@ test("a busy feed is read a page at a time and nothing is skipped", async () => 
   );
 });
 
+test("a match that keeps failing is skipped after 3 tries; one the site can't answer is kept", async () => {
+  const e = env();
+  const feed = { entries: [], details: new Map() };
+  let detailDown = false;
+  const calls = installFetch({ feed, siteDown: (url) => detailDown && url.pathname === "/api/matches/950" });
+  await cron(e, RESULTS_MINUTE);
+  // 950 can't be drawn (a bad answer from the site): it fails the same way every time.
+  const bad = tourneyMatch({ id: 950 });
+  feed.entries.push({ seq: 10, match: feedCopy(bad) }, { seq: 11, match: feedCopy(tourneyMatch({ id: 951 })) });
+  feed.details.set(950, { ...bad, players: 42 });
+  feed.details.set(951, tourneyMatch({ id: 951 }));
+  const posted = () => posts(calls, "results").map((p) => p.body.embeds[0].url.split("=")[1]);
+  await cron(e, RESULTS_MINUTE + 5 * 60_000);
+  await cron(e, RESULTS_MINUTE + 10 * 60_000);
+  assert.deepEqual(posted(), []);
+  await cron(e, RESULTS_MINUTE + 15 * 60_000);
+  assert.deepEqual(posted(), ["951"]);
+  assert.equal(await e.DB.prepare("SELECT 1 FROM bot_state WHERE key = 'match_feed_failure'").first(), null);
+
+  // The site failing for a match (a 500): retried every run, never skipped.
+  feed.details.set(950, tourneyMatch({ id: 950 }));
+  feed.entries.push({ seq: 12, match: feedCopy(bad) });
+  detailDown = true;
+  for (let i = 4; i <= 8; i++) await cron(e, RESULTS_MINUTE + i * 5 * 60_000);
+  assert.deepEqual(posted(), ["951"]);
+  detailDown = false;
+  await cron(e, RESULTS_MINUTE + 9 * 5 * 60_000);
+  assert.deepEqual(posted(), ["951", "950"]);
+});
+
+test("the bot routes' answer has the HTTP status, not the body's `status`", async () => {
+  const siteTourneys = new Map();
+  installFetch({ siteTourneys });
+  const t = siteTourney(siteTourneys);
+  const site = new Site({ ...ENV, SITE_TOKEN: "site-token" });
+  // The sign-ups' body says `status: "scheduled"` (the tourney's).
+  assert.equal((await site.signups(t.id)).status, 200);
+  assert.equal((await site.signups(999)).status, 404);
+});
+
+// ---------- regions ----------
+
+test("regions: lowercased, the first when missing, and never EU in place of an unknown one", async () => {
+  assert.deepEqual(["NA", " eu ", "", undefined, "asia"].map(regionOf), ["na", "eu", "eu", "eu", null]);
+  assert.equal(regionInfo("asia").label, "ASIA");
+  assert.equal(parseButton("lb:r:asia:1"), null);
+  const calls = installFetch();
+  const { message } = await renderLeaderboard(new Site(ENV), "asia", 1);
+  assert.match(message.content, /I don't know the region \*\*asia\*\*\. Pick EU or NA\./);
+  assert.ok(!calls.some((c) => c.site));
+  assert.equal((await autocompletePlayers(new Site(ENV), "Fealthy", "asia")).length, 0);
+});
+
+test("/gr stats for a player rated only in a region the bot doesn't know: no error", async () => {
+  const site = {
+    player: async (id, region) => ({ player: { id, name: "Kenzo", regions: ["asia"], rating: region === "asia" ? { rating: 1500, rounds: 10, wins: 4 } : null } }),
+    history: async () => null,
+    stats: async () => null,
+    playerUrl: (id, region) => `https://genjiball.us/player?id=${id}&region=${region}`,
+  };
+  const { embeds } = await renderStats(site, "5");
+  assert.equal(embeds[0].title, "Kenzo — ASIA");
+});
+
+test("/gr stats: a backtick in a name can't break out of its code span", async () => {
+  const site = {
+    player: async (id) => ({ player: { id, name: "Ken`zo", aliases: ["Ken`zo", "Old`*name*"], regions: ["eu", "na"], rating: { rating: 1500, rounds: 10, wins: 4 } } }),
+    history: async () => null,
+    stats: async () => null,
+    playerUrl: (id, region) => `https://genjiball.us/player?id=${id}&region=${region}`,
+  };
+  const { embeds } = await renderStats(site, "5");
+  assert.equal(embeds[0].description, "Also known as `Oldˋ*name*`");
+  assert.equal(embeds[0].fields.at(-1).value, "Also ranked in NA: `/gr stats player:Kenˋzo region:na`");
+});
+
 // ---------- leaderboard ----------
+
+test("leaderboard: page 2 is titled by its range, and the site's own page size is used", async () => {
+  // The site's pages hold 20, not 50: page 2 is the site's page 2.
+  const calls = installFetch({ boardPageSize: 20 });
+  const { message } = await renderLeaderboard(new Site(ENV), "eu", 2);
+  assert.equal(message.embeds[0].title, "🏆 EU Leaderboard — #21–40 by Elo");
+  const ranks = message.embeds[0].description.split("\n").map((l) => Number(/`\s*(\d+)\.`/.exec(l)[1]));
+  assert.deepEqual(ranks, Array.from({ length: 20 }, (_, i) => 21 + i));
+  assert.deepEqual(calls.filter((c) => c.site && c.path.startsWith("/api/leaderboard")).map((c) => c.path), [
+    "/api/leaderboard?region=eu&page=1",
+    "/api/leaderboard?region=eu&page=2",
+  ]);
+});
 
 test("leaderboard: EU default, NA tab, the full leaderboard's link instead of pages", async () => {
   installFetch();
@@ -797,7 +999,7 @@ test("leaderboard: EU default, NA tab, the full leaderboard's link instead of pa
   assert.match(message.embeds[0].description, /\*\*Fealthy\*\* · 2000 — Grandmaster$/m);
   assert.deepEqual(parseButton("lb:n:na:2"), { region: "na", page: 2 });
   const five = await renderLeaderboard(new Site(ENV), "na", 9);
-  assert.match(five.message.embeds[0].title, /NA Leaderboard — Top 100/);
+  assert.equal(five.message.embeds[0].title, "🏆 NA Leaderboard — #81–100 by Elo");
   // EU, NA and the site's leaderboard: no Prev and Next.
   assert.deepEqual(five.message.components.map((row) => row.components.map((b) => b.label)), [["EU", "NA", "Full leaderboard"]]);
   assert.deepEqual(five.message.components[0].components[2], { type: 2, style: 5, label: "Full leaderboard", url: "https://genjiball.us/?region=na" });
@@ -926,5 +1128,18 @@ test("every live board shows one drawing of the leaderboard", async () => {
   assert.deepEqual(edits[1].body, edits[0].body);
   assert.equal(siteReads(calls, "/api/leaderboard"), 1);
   assert.equal(siteReads(calls, "/api/titles"), 1);
+});
+
+test("a site error ends the live boards' refresh: the site is asked once, not once a board", async () => {
+  const calls = installFetch({ siteDown: (url) => url.pathname === "/api/leaderboard" });
+  const e = env({ LEADERBOARD_REFRESH_MINUTES: "5" });
+  for (const [channel, message] of [["c1", "m1"], ["c2", "m2"], ["c3", "m3"]]) {
+    await e.DB.prepare("INSERT INTO boards (channel_id, guild_id, message_id) VALUES (?, 'guild1', ?)").bind(channel, message).run();
+  }
+  await cron(e, NOW);
+  assert.equal(siteReads(calls, "/api/leaderboard"), 1);
+  assert.equal(calls.filter((c) => c.method === "PATCH" && /^\/channels\/c\d\//.test(c.path)).length, 0);
+  // The boards stay: tried again on the next refresh.
+  assert.equal((await e.DB.prepare("SELECT COUNT(*) AS n FROM boards").first()).n, 3);
 });
 

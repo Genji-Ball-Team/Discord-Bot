@@ -11,12 +11,26 @@ export const REGIONS = {
 /** Whether tourney sign-ups go to the site: SITE_TOKEN is set. Without it the bot keeps its own list. */
 export const signsUp = (env) => setting(env, "SITE_TOKEN") !== "";
 
-/** The region's label and flag; EU for anything else. */
-export const regionInfo = (region) => REGIONS[region] ?? REGIONS.eu;
+/** What a missing region option or setting means: the first region, as on the site. */
+export const DEFAULT_REGION = Object.keys(REGIONS)[0];
 
+/**
+ * A region option or setting as the bot uses it: lowercased ("NA" is "na"), DEFAULT_REGION when
+ * missing, and null for one the bot doesn't know. Never another region in its place.
+ */
 export function regionOf(value) {
-  return value === "na" ? "na" : "eu";
+  const region = String(value ?? "").trim().toLowerCase();
+  if (!region) return DEFAULT_REGION;
+  return Object.hasOwn(REGIONS, region) ? region : null;
 }
+
+/** The answer to a region option the bot doesn't know. */
+export const unknownRegion = (value) =>
+  `I don't know the region **${escapeMarkdown(String(value).slice(0, 20))}**. Pick ${Object.values(REGIONS).map((r) => r.label).join(" or ")}.`;
+
+/** The region's label and flag. One the bot doesn't know (new on the site) shows as its code, not as EU. */
+export const regionInfo = (region) =>
+  REGIONS[region] ?? { id: String(region ?? ""), label: String(region ?? "").toUpperCase() || "?", flag: "🌍" };
 
 class SiteError extends Error {
   constructor(status, message) {
@@ -82,18 +96,22 @@ export class Site {
       return await fetch(url, { ...init, signal: AbortSignal.timeout(this.timeoutMs) });
     } catch (e) {
       if (e?.name === "TimeoutError") throw new SiteError(0, `The site didn't answer ${what} within ${this.timeoutMs / 1000} s`);
-      throw e;
+      // No connection: the site didn't answer, like a timeout.
+      throw new SiteError(0, `The site didn't answer ${what}: ${e?.message ?? e}`);
     }
   }
 
-  /** A call to the bot's routes. A 404 or 409 is an answer (`{ status, error }`), not an error. */
+  /**
+   * A call to the bot's routes. A 404 or 409 is an answer (`{ status, error }`), not an error.
+   * `status` is the HTTP status, whatever the body has under that name (the sign-ups' tourney status).
+   */
   async bot(method, path, body) {
     const headers = { Accept: "application/json", Authorization: `Bearer ${this.token}` };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const init = { method, headers, body: body === undefined ? undefined : JSON.stringify(body) };
     const res = await this.request(this.base + "/api/bot" + path, init, `for ${method} /api/bot${path}`);
     const data = await res.json().catch(() => null);
-    if (res.ok || res.status === 404 || res.status === 409) return { status: res.status, ...data };
+    if (res.ok || res.status === 404 || res.status === 409) return { ...data, status: res.status };
     throw new SiteError(res.status, `The site answered ${res.status} for ${method} /api/bot${path}`);
   }
 
@@ -179,10 +197,6 @@ export class Site {
     return this.get("/api/duels", { region });
   }
 
-  duelsUrl(region) {
-    return `${this.base}/duels?region=${region}`;
-  }
-
   playerUrl(id, region) {
     return `${this.base}/player?id=${id}&region=${region}`;
   }
@@ -211,6 +225,13 @@ export function tierColor(tier) {
   if (!tier?.color) return 0x5865f2;
   const [r, g, b] = tier.color;
   return (r << 16) | (g << 8) | b;
+}
+
+/** A rating change: +12, −8 (a real minus sign), ±0. */
+export function signed(n) {
+  if (n > 0) return `+${n}`;
+  if (n < 0) return `−${-n}`;
+  return "±0";
 }
 
 /** Discord markdown can't break out of a name. */

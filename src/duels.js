@@ -7,19 +7,10 @@
 // are still there was voided (undone): its line is taken out of its message, and the message deleted
 // when it has none left.
 
-import { NO_PINGS, lostAccess } from "./discord.js";
-import { REGIONS, escapeMarkdown, regionInfo } from "./site.js";
+import { MESSAGE_MAX, NO_PINGS, lostAccess } from "./discord.js";
+import { REGIONS, escapeMarkdown, regionInfo, signed } from "./site.js";
 import { setting } from "./time.js";
-import { getState } from "./results.js";
-
-/** Discord's limit for a message's text. */
-const MESSAGE_MAX = 2000;
-
-function signed(n) {
-  if (n > 0) return `+${n}`;
-  if (n < 0) return `−${-n}`;
-  return "±0";
-}
+import { getState, setState } from "./state.js";
 
 /** The rating change of one side, or null for a duel that changed no rating. */
 function change(side) {
@@ -48,8 +39,6 @@ function chunks(lines) {
 }
 
 const message = (lines) => ({ content: lines.join("\n"), allowed_mentions: NO_PINGS });
-
-const setState = (env, key, value) => env.DB.prepare("INSERT OR REPLACE INTO bot_state (key, value) VALUES (?, ?)").bind(key, String(value)).run();
 
 /** Takes voided duels' lines out of their messages; a message left empty is deleted. */
 async function removeVoided(env, discord, voided) {

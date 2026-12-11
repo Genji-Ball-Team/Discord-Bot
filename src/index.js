@@ -11,7 +11,7 @@ import { postDuels } from "./duels.js";
 import { refreshLobbyStatus } from "./lobbies.js";
 import { leaderboardEmojis, leaderboardRoles, link, listTitles, rankMinutes, ranksPending, runRanks, unlink } from "./ranks.js";
 import { postResults } from "./results.js";
-import { AUTOCOMPLETE_TIMEOUT_MS, Site } from "./site.js";
+import { AUTOCOMPLETE_TIMEOUT_MS, DEFAULT_REGION, Site } from "./site.js";
 import { autocompletePlayers, renderStats, resolvePlayer } from "./stats.js";
 import { minutes, setting } from "./time.js";
 import { callsSite, confirmButton, parseTourneyButton, postTourneyResults, runTournaments, signup, syncTourneys, tourneyMinutes } from "./tournament.js";
@@ -42,9 +42,9 @@ export function optionsOf(data) {
 const refreshMinutes = (env) => minutes(env.LEADERBOARD_REFRESH_MINUTES);
 /** What every leaderboard render needs from here: the roles its ranks and titles show as. */
 const boardOptions = (env, extra = {}) => ({ roles: leaderboardRoles(env), emojis: leaderboardEmojis(env), ...extra });
-/** The live leaderboard's message: EU page 1. */
+/** The live leaderboard's message: the first region's (EU) page 1. */
 const liveBoard = async (env, site) =>
-  (await renderLeaderboard(site, "eu", 1, boardOptions(env, { live: true, refreshMinutes: refreshMinutes(env) }))).message;
+  (await renderLeaderboard(site, DEFAULT_REGION, 1, boardOptions(env, { live: true, refreshMinutes: refreshMinutes(env) }))).message;
 
 const ADMINISTRATOR = 1n << 3n;
 
@@ -209,14 +209,23 @@ async function handleAutocomplete(env, interaction) {
   return json({ type: ResponseType.AUTOCOMPLETE, data: { choices } });
 }
 
-/** Every live board shows the same message: drawn once a refresh (its site requests), then one edit a board. */
+/**
+ * Every live board shows the same message: drawn once a refresh (its site requests), then one edit a
+ * board. A site error ends the refresh: the site isn't asked again for each board.
+ */
 async function refreshBoards(env, discord, site, budget) {
   const { results } = await env.DB.prepare("SELECT * FROM boards ORDER BY refreshed_at").all();
-  let message = null;
+  if (!results.length || budget() < 4) return;
+  let message;
+  try {
+    message = await liveBoard(env, site);
+  } catch (e) {
+    console.error("boards: the site didn't answer", e);
+    return;
+  }
   for (const b of results) {
-    if (budget() < (message ? 2 : 4)) return;
+    if (budget() < 2) return;
     try {
-      message ??= await liveBoard(env, site);
       await discord.editMessage(b.channel_id, b.message_id, message);
       await env.DB.prepare("UPDATE boards SET refreshed_at = ? WHERE channel_id = ?").bind(Date.now(), b.channel_id).run();
     } catch (e) {
