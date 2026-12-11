@@ -25,5 +25,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Test
-        run: npm test
+      - name: Check
+        run: npm run check

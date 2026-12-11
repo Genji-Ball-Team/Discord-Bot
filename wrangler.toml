@@ -1,12 +1,12 @@
 name = "genjiball-discord-bot"
-main = "src/index.js"
+main = "src/index.ts"
 compatibility_date = "2026-09-01"
 # The Genji Ball Cloudflare account (same as genjiball.us). Pinned so a deploy can never go to a personal account.
 account_id = "c212ad20cc4f4b5382766735f57b91c3"
 
 # Every minute: tournament confirm DMs and lists, and the lobby status. Then, by the minute: every TOURNEY_REFRESH_MINUTES the
 # site's new or changed tourneys; every 5 the tournament match results; every LEADERBOARD_REFRESH_MINUTES
-# the live leaderboards; every RANK_REFRESH_MINUTES the rank roles (`scheduled` in src/index.js).
+# the live leaderboards; every RANK_REFRESH_MINUTES the rank roles (`scheduled` in src/index.ts).
 [triggers]
 crons = ["* * * * *"]
 
@@ -18,7 +18,7 @@ database_id = "436cac8d-7325-44c7-9d83-cb22cbe17e86"
 migrations_dir = "migrations"
 
 # Cloudflare's browser: a picture of each finished tourney's page for TOURNEY_RESULTS_CHANNEL_ID
-# (src/screenshot.js). Needs a compatibility_date of 2026-03-24 or later.
+# (src/screenshot.ts). Needs a compatibility_date of 2026-03-24 or later.
 [browser]
 binding = "BROWSER"
 
@@ -68,7 +68,7 @@ LOBBY_STATUS_REGION = "eu"
 # How often the live leaderboard (/gr setup leaderboard) updates, in minutes (1–60).
 LEADERBOARD_REFRESH_MINUTES = "5"
 
-# Rank roles (/gr link, src/ranks.js): each linked member gets the role of their tier, the higher
+# Rank roles (/gr link, src/ranks.ts): each linked member gets the role of their tier, the higher
 # of their EU and NA ones. Tier=role id, lowest tier first, the tiers named as on genjiball.us.
 # Empty: no rank roles. The bot's role needs Manage Roles and must be above all of these.
 RANK_ROLES = "Rookie=1512569986361589930, Apprentice=1512568373874131005, Master=1512568905141452891, Grandmaster=1512570350150484099, Ascendant=1512569701279072346, Champion=1512569083004977203, Sovereign=1519536470493364254"

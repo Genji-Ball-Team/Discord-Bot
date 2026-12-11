@@ -5,16 +5,29 @@
   "type": "module",
   "description": "Genji Ball Discord bot: leaderboard, stats and tournament sign-ups, on Cloudflare Workers",
   "engines": {
-    "node": ">=22.5"
+    "node": ">=22.18"
   },
   "scripts": {
+    "prepare": "gb-hooks install",
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
-    "register": "node scripts/register.mjs",
+    "register": "node scripts/register.ts",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
-    "test": "node --test test/*.test.js"
+    "format": "prettier --write .",
+    "typecheck": "tsc && tsc -p test && tsc -p scripts",
+    "lint": "prettier --check . && oxlint && gb-size",
+    "test": "node --test test/*.test.ts",
+    "check": "npm run typecheck && npm run lint && npm run test"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@genji-ball-team/style": "^2.0.0",
+    "@types/node": "^22.20.8",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2",
     "wrangler": "^4"
-  }
+  },
+  "prettier": "@genji-ball-team/style/prettier"
 }
