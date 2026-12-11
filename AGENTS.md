@@ -18,7 +18,7 @@ The tests use an in-memory D1 (`node:sqlite`) and fake Discord and site APIs beh
 
 - **Interactions.** Discord sends slash commands, button presses and autocomplete to `POST /interactions`, signed with Ed25519 (`verifyRequest` in `src/discord.js`). Discord wants an answer within 3 seconds: anything that calls the site or Discord answers "deferred" at once and finishes in `ctx.waitUntil`, editing the reply (`src/index.js`).
 - **Commands.** Everything is under one `/gr` command (`scripts/commands.js`), registered in the Genji Ball server (`DISCORD_GUILD_ID`).
-- **Cron.** Every minute: the tourneys' Confirm DMs and lists (`src/tournament.js`); every `TOURNEY_REFRESH_MINUTES` the site's new or changed tourneys; every 5 minutes the tournament match results (`src/results.js`); every `LEADERBOARD_REFRESH_MINUTES` the live leaderboards; every `RANK_REFRESH_MINUTES` the rank roles (`src/ranks.js`).
+- **Cron.** Every minute: the tourneys' Confirm DMs and lists (`src/tournament.js`) and the lobby status (`src/lobbies.js`); every `TOURNEY_REFRESH_MINUTES` the site's new or changed tourneys; every 5 minutes the tournament match results (`src/results.js`) and the duels (`src/duels.js`); every `LEADERBOARD_REFRESH_MINUTES` the live leaderboards; every `RANK_REFRESH_MINUTES` the rank roles (`src/ranks.js`). What the cron keeps between runs is in `bot_state` (`src/state.js`).
 - **Tourneys** are made on the site (lobbies, hosts, standings). The bot posts each one with Register / Unregister buttons, DMs the registered players a Confirm button `CONFIRM_MINUTES` before the start, then replaces the post with the list of confirmed players. With `SITE_TOKEN`, the sign-ups are one list with the site's (`signup`, README "One list with the site"): Register asks for the in-game name and signs the player up there too, and `entrants` keeps what only Discord has (the user, Confirm, the DM). Without it, the bot keeps its own list.
 - **Rank roles** (`src/ranks.js`). Staff link members to their site player (`/gr link`); every `RANK_REFRESH_MINUTES` the bot reads the members and their tiers (the tiers only when the match feed has moved, or hourly) and keeps one rank role on each linked member, and notes who has a God or Demigod role (the 1v1 tourney's titles) for the leaderboards. The site reads those from the bot's `GET /titles`, through a service binding.
 - **Tourney pictures** (`src/screenshot.js`). When a tourney is marked done, or with `/gr results`, Cloudflare's browser (the `BROWSER` binding) takes a picture of its site page, posted in `TOURNEY_RESULTS_CHANNEL_ID`.
@@ -57,7 +57,7 @@ Deploy only to the Genji Ball Cloudflare account, the one genjiball.us is on (pi
 
 ## Other repos
 
-The bot is one of four repos in the Genji-Ball-Team org, cloned side by side in the same parent folder:
+The bot is one of five repos in the Genji-Ball-Team org, cloned side by side in the same parent folder:
 
 | Repo | What it is |
 |---|---|
@@ -65,6 +65,7 @@ The bot is one of four repos in the Genji-Ball-Team org, cloned side by side in 
 | `genjiball-ranked` | Cloudflare Worker: upload API, log parser, ratings, website at genjiball.us. The API this bot reads |
 | `genjiball-host-tool` | Tauri app: watches the host's Workshop log folder and uploads matches |
 | `Discord-Bot` (this one) | The Discord bot |
+| `genjiball-ui` | The UI library `@genji-ball-team/ui`: tokens, icons and web components for the site and host tool |
 
 - A feature the API doesn't have yet is an issue (and PR) in genjiball-ranked first, linked from here (`Genji-Ball-Team/genjiball-ranked#12`). Posting to Discord is this bot's job: the ranked server only offers the API it reads.
 - Each repo has its own `AGENTS.md`; follow it when working there.
