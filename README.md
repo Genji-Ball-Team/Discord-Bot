@@ -148,7 +148,7 @@ Secrets: `DISCORD_TOKEN` and `SITE_TOKEN` (optional). Bindings: `DB` (D1) and `B
 
 The cron runs every minute and does the work above on its own schedule. The Worker also answers `POST /interactions` (Discord), `GET /titles` (who has a title, for genjiball.us) and `GET /` (a status line).
 
-The database (`migrations/`): `tournaments`, `entrants`, `dm_channels` (DM channel per user), `boards` (live leaderboards), `bot_state` (where the match feed, duels and rank check are, and the lobby status message), `result_posts` (match result posts), `duel_posts` (each posted duel's line and message), `links` (`/gr link`, with each member's highest rank so far) and `titles` (God and Demigod at the last rank check).
+The database (`migrations/`): `tournaments`, `entrants`, `dm_channels` (DM channel per user), `boards` (live leaderboards), `bot_state` (where the match feed, duels and rank check are, a match that keeps failing to post, and the lobby status message), `result_posts` (match result posts), `duel_posts` (each posted duel's line and message), `links` (`/gr link`, with each member's highest rank so far) and `titles` (God and Demigod at the last rank check).
 
 ## Good to know
 
