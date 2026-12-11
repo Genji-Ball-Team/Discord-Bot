@@ -465,6 +465,63 @@ test("a list the run can't send whole waits for the next run, and is posted once
   assert.equal((await e.DB.prepare("SELECT phase FROM tournaments WHERE id = ?").bind(t.id).first()).phase, "started");
 });
 
+test("a list cut off halfway carries on where it stopped, and a channel without access is tried again", async () => {
+  const e = env();
+  const siteTourneys = new Map();
+  let failNext = 0;
+  let noAccess = false;
+  const listPost = ({ method, path }) => method === "POST" && path === "/channels/signups/messages";
+  // The third list message fails once (a 500: a POST isn't retried); or every post is refused (404).
+  const calls = installFetch({
+    siteTourneys,
+    discordDown: (c) => listPost(c) && (noAccess ? 404 : failNext > 0 && --failNext === 0),
+  });
+  const t = siteTourney(siteTourneys);
+  await cron(e, NOW);
+  for (let i = 0; i < 180; i++) {
+    e.DB.raw.prepare("INSERT INTO entrants (tournament_id, user_id, name, registered_at, confirmed) VALUES (?, ?, 'x', ?, 1)").run(t.id, `1234567890123456${String(i).padStart(3, "0")}`, i);
+  }
+  e.DB.raw.prepare("UPDATE tournaments SET phase = 'confirming' WHERE id = ?").run(t.id);
+  failNext = 3;
+  await cron(e, START);
+  await cron(e, START + 60_000);
+  const [m1, m2, m3, again] = posts(calls, "signups").slice(1).map((p) => p.body.content);
+  assert.equal(m3, again);
+  assert.deepEqual([m1, m2, m3], listMessages(t, Array.from({ length: 180 }, (_, i) => `1234567890123456${String(i).padStart(3, "0")}`)));
+  assert.equal(posts(calls, "signups").length, 5);
+  // The list's id is its first message's, for the standings to answer.
+  const row = await e.DB.prepare("SELECT phase, list_message_id, list_pending FROM tournaments WHERE id = ?").bind(t.id).first();
+  assert.deepEqual({ ...row }, { phase: "started", list_message_id: "5001", list_pending: null });
+
+  // No access to the channel at the start: tried again next minute, then posted.
+  const u = siteTourney(siteTourneys, { name: "EU FFA 2" });
+  await cron(e, NOW + 5 * 60_000);
+  await send(e, press(`gr:reg:${u.id}`, player("p1")));
+  e.DB.raw.prepare("UPDATE entrants SET confirmed = 1 WHERE tournament_id = ?").run(u.id);
+  e.DB.raw.prepare("UPDATE tournaments SET phase = 'confirming' WHERE id = ?").run(u.id);
+  noAccess = true;
+  await cron(e, START);
+  assert.equal((await e.DB.prepare("SELECT phase FROM tournaments WHERE id = ?").bind(u.id).first()).phase, "confirming");
+  noAccess = false;
+  await cron(e, START + 2 * 60_000);
+  assert.match(posts(calls, "signups").at(-1).body.content, /EU FFA 2.*\n1\. <@p1>/);
+  assert.equal((await e.DB.prepare("SELECT phase FROM tournaments WHERE id = ?").bind(u.id).first()).phase, "started");
+});
+
+test("a list the bot can't post for an hour is given up", async () => {
+  const e = env();
+  const siteTourneys = new Map();
+  installFetch({ siteTourneys, discordDown: ({ method, path }) => method === "POST" && path === "/channels/signups/messages" && 404 });
+  const t = siteTourney(siteTourneys);
+  e.DB.raw
+    .prepare("INSERT INTO tournaments (id, region, name, starts_at, channel_id, phase, created_by, created_at) VALUES (?, 'eu', 'EU FFA Tournament', ?, 'signups', 'confirming', 'site', 0)")
+    .run(t.id, START / 1000);
+  await cron(e, START + 30 * 60_000);
+  assert.equal((await e.DB.prepare("SELECT phase FROM tournaments WHERE id = ?").bind(t.id).first()).phase, "confirming");
+  await cron(e, START + 61 * 60_000);
+  assert.equal((await e.DB.prepare("SELECT phase FROM tournaments WHERE id = ?").bind(t.id).first()).phase, "started");
+});
+
 test("tourneys waiting for their standings don't hold up a starting one", async () => {
   const e = env();
   const siteTourneys = new Map();

@@ -648,28 +648,46 @@ async function dropRemoved(env, site, t) {
   return answer.entries;
 }
 
+/** How long after the start the bot keeps trying to post a list it can't post (no access). */
+const LIST_GIVE_UP_SECONDS = 3600;
+
 /**
  * At the start: delete the sign-up post and post the list. Waits for the next run when this one
- * can't send all of it, so a list is never posted twice.
+ * can't send all of it. What's still to post is saved after each message (`list_pending`), so a run
+ * that stops halfway carries on next minute where it stopped: a list is never posted twice. A
+ * channel the bot can't post in is tried again every minute for an hour, then given up.
  */
-async function start(env, discord, site, t, budget) {
-  const entries = signsUp(env) ? await dropRemoved(env, site, t) : null;
-  const siteOnly = (entries ?? []).filter((e) => !e.discordUserId).map((e) => e.name);
-  const { results } = await env.DB.prepare("SELECT user_id FROM entrants WHERE tournament_id = ? AND confirmed = 1 ORDER BY registered_at, user_id")
-    .bind(t.id)
-    .all();
-  const messages = listMessages(t, results.map((r) => r.user_id), siteOnly);
-  // Two requests a message (Discord.call retries a 429 once), and the delete.
-  if (budget() < messages.length * 2 + 1) return;
-  let listId = null;
-  for (const content of messages) {
-    const message = await discord.sendMessage(t.channel_id, { content, allowed_mentions: NO_PINGS }).catch((e) => {
-      if (!lostAccess(e)) throw e;
-      return null;
-    });
-    listId ??= message?.id ?? null;
+async function start(env, discord, site, t, budget, now) {
+  let pending = t.list_pending ? JSON.parse(t.list_pending) : null;
+  if (!pending) {
+    const entries = signsUp(env) ? await dropRemoved(env, site, t) : null;
+    const siteOnly = (entries ?? []).filter((e) => !e.discordUserId).map((e) => e.name);
+    const { results } = await env.DB.prepare("SELECT user_id FROM entrants WHERE tournament_id = ? AND confirmed = 1 ORDER BY registered_at, user_id")
+      .bind(t.id)
+      .all();
+    pending = listMessages(t, results.map((r) => r.user_id), siteOnly);
   }
-  await env.DB.prepare("UPDATE tournaments SET phase = 'started', list_message_id = ? WHERE id = ?").bind(listId, t.id).run();
+  // Two requests a message (Discord.call retries a 429 once), and the delete.
+  if (budget() < pending.length * 2 + 1) return;
+  let listId = t.list_message_id ?? null;
+  while (pending.length) {
+    let message;
+    try {
+      message = await discord.sendMessage(t.channel_id, { content: pending[0], allowed_mentions: NO_PINGS });
+    } catch (e) {
+      if (!lostAccess(e)) throw e;
+      if (now - t.starts_at < LIST_GIVE_UP_SECONDS) {
+        console.error(`can't post the list of tourney ${t.id} in ${t.channel_id}: trying again next minute`, e);
+        return;
+      }
+      console.error(`can't post the list of tourney ${t.id} in ${t.channel_id}: giving up`, e);
+      break;
+    }
+    pending = pending.slice(1);
+    listId ??= message.id;
+    await env.DB.prepare("UPDATE tournaments SET list_pending = ?, list_message_id = ? WHERE id = ?").bind(JSON.stringify(pending), listId, t.id).run();
+  }
+  await env.DB.prepare("UPDATE tournaments SET phase = 'started', list_message_id = ?, list_pending = NULL WHERE id = ?").bind(listId, t.id).run();
   if (t.message_id) await discord.deleteMessage(t.channel_id, t.message_id).catch(() => null);
 }
 
@@ -780,12 +798,13 @@ async function runTourney(env, discord, site, t, budget, now) {
   if (t.phase === "confirming") {
     if (now >= t.starts_at) {
       // Last look at the site before the list goes out: it may have been moved, cancelled or
-      // deleted (null) since the last sync. If the site can't answer, start as planned.
-      const found = await site.tourney(t.id).catch(() => undefined);
+      // deleted (null) since the last sync. If the site can't answer, start as planned. Not once
+      // part of the list is out: it's finished as it began.
+      const found = t.list_pending ? undefined : await site.tourney(t.id).catch(() => undefined);
       const st = found?.tourney;
       if (found === null || st?.status === "cancelled") await cancelHere(env, discord, t);
       else if (st && toUnix(st.startsAt) > now) await moveHere(env, discord, t, st, now);
-      else await start(env, discord, site, t, budget);
+      else await start(env, discord, site, t, budget, now);
     } else await sendConfirmDms(env, discord, t, budget);
   } else if (t.phase === "started") {
     await postStandings(env, discord, site, t);
