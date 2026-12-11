@@ -577,6 +577,21 @@ test("a site error in one region's sync doesn't hold up the other's", async () =
   assert.deepEqual(posts(calls, "signups").map((p) => p.body.embeds[0].title), ["🏆 NA FFA"]);
 });
 
+test("Register while confirming says whether the Confirm DM went out or the DMs are closed", async () => {
+  const e = env();
+  const siteTourneys = new Map();
+  installFetch({ siteTourneys, closedDms: new Set(["p3"]) });
+  const t = siteTourney(siteTourneys);
+  await cron(e, NOW);
+  await send(e, press(`gr:reg:${t.id}`, player("p1")));
+  await send(e, press(`gr:reg:${t.id}`, player("p3")));
+  await cron(e, START - 5 * 60_000);
+  assert.match((await send(e, press(`gr:reg:${t.id}`, player("p1")))).data.content, /press \*\*Confirm\*\* in the DM I sent you/);
+  const closed = (await send(e, press(`gr:reg:${t.id}`, player("p3")))).data.content;
+  assert.match(closed, /couldn't DM you the \*\*Confirm\*\* button .* so you aren't on the list/);
+  assert.doesNotMatch(closed, /in the DM I sent you/);
+});
+
 test("deleted on the site just before the start: cancelled, no list", async () => {
   const e = env();
   const siteTourneys = new Map();

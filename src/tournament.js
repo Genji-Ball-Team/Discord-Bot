@@ -404,9 +404,18 @@ function formName(interaction) {
   return siteName(field?.value);
 }
 
-/** The answer to Register for someone already registered. */
+/**
+ * The answer to Register for someone already registered. Someone whose Confirm DM couldn't be sent
+ * (DMs closed) is out, as the README says: registering again doesn't confirm them.
+ */
 function alreadyReply(t, name, row) {
-  if (t.phase === "confirming" && !row.confirmed) return `You're registered for ${name}: press **Confirm** in the DM I sent you.`;
+  if (t.phase === "confirming" && !row.confirmed) {
+    if (row.dm_status === "failed") {
+      return `You're registered for ${name}, but I couldn't DM you the **Confirm** button (your DMs from this server are closed), so you aren't on the list.`;
+    }
+    if (row.dm_status === "sent") return `You're registered for ${name}: press **Confirm** in the DM I sent you.`;
+    return `You're registered for ${name}: I'm sending you a DM with a **Confirm** button. Press it to play.`;
+  }
   return row.confirmed ? `You're already confirmed for ${name}.` : `You're already registered for ${name}.`;
 }
 
@@ -495,7 +504,7 @@ function whoReply(t, name, list) {
 async function register(env, interaction, t, name, userId, nowMs) {
   if (!signsUp(env)) return addEntrant(env, t, name, userId, displayName(interaction), nowMs);
   // Not on the site's list yet (or it refused their name): the form signs them up there.
-  const row = await env.DB.prepare("SELECT confirmed, on_site FROM entrants WHERE tournament_id = ? AND user_id = ?").bind(t.id, userId).first();
+  const row = await env.DB.prepare("SELECT confirmed, dm_status, on_site FROM entrants WHERE tournament_id = ? AND user_id = ?").bind(t.id, userId).first();
   return row?.on_site === 1 ? { reply: alreadyReply(t, name, row) } : { form: nameForm(t, interaction) };
 }
 
@@ -538,7 +547,7 @@ async function addEntrant(env, t, name, userId, entrantName, nowMs, { onSite = f
     .bind(t.id, userId, entrantName, nowMs, confirming ? 1 : 0, onSite ? 1 : 0)
     .run();
   if (!done.meta.changes) {
-    const row = await env.DB.prepare("SELECT confirmed FROM entrants WHERE tournament_id = ? AND user_id = ?").bind(t.id, userId).first();
+    const row = await env.DB.prepare("SELECT confirmed, dm_status FROM entrants WHERE tournament_id = ? AND user_id = ?").bind(t.id, userId).first();
     return { reply: alreadyReply(t, name, row ?? {}) };
   }
   // The post counts the bot's own sign-ups, or with the site's only who confirmed.
