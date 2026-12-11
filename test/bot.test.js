@@ -966,6 +966,19 @@ test("/gr stats for a player rated only in a region the bot doesn't know: no err
 
 // ---------- leaderboard ----------
 
+test("leaderboard: page 2 is titled by its range, and the site's own page size is used", async () => {
+  // The site's pages hold 20, not 50: page 2 is the site's page 2.
+  const calls = installFetch({ boardPageSize: 20 });
+  const { message } = await renderLeaderboard(new Site(ENV), "eu", 2);
+  assert.equal(message.embeds[0].title, "🏆 EU Leaderboard — #21–40 by Elo");
+  const ranks = message.embeds[0].description.split("\n").map((l) => Number(/`\s*(\d+)\.`/.exec(l)[1]));
+  assert.deepEqual(ranks, Array.from({ length: 20 }, (_, i) => 21 + i));
+  assert.deepEqual(calls.filter((c) => c.site && c.path.startsWith("/api/leaderboard")).map((c) => c.path), [
+    "/api/leaderboard?region=eu&page=1",
+    "/api/leaderboard?region=eu&page=2",
+  ]);
+});
+
 test("leaderboard: EU default, NA tab, the full leaderboard's link instead of pages", async () => {
   installFetch();
   const { message } = await renderLeaderboard(new Site(ENV), undefined, undefined);
@@ -974,7 +987,7 @@ test("leaderboard: EU default, NA tab, the full leaderboard's link instead of pa
   assert.match(message.embeds[0].description, /\*\*Fealthy\*\* · 2000 — Grandmaster$/m);
   assert.deepEqual(parseButton("lb:n:na:2"), { region: "na", page: 2 });
   const five = await renderLeaderboard(new Site(ENV), "na", 9);
-  assert.match(five.message.embeds[0].title, /NA Leaderboard — Top 100/);
+  assert.equal(five.message.embeds[0].title, "🏆 NA Leaderboard — #81–100 by Elo");
   // EU, NA and the site's leaderboard: no Prev and Next.
   assert.deepEqual(five.message.components.map((row) => row.components.map((b) => b.label)), [["EU", "NA", "Full leaderboard"]]);
   assert.deepEqual(five.message.components[0].components[2], { type: 2, style: 5, label: "Full leaderboard", url: "https://genjiball.us/?region=na" });

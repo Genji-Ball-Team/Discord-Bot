@@ -65,6 +65,7 @@ export function installFetch({
   closedDms = new Set(),
   discordDown = () => false,
   boardTotal = 80,
+  boardPageSize = 50,
   siteTourneys = new Map(),
   siteSignups = new Map(),
   siteDown = false,
@@ -175,8 +176,8 @@ export function installFetch({
         if (isDown(url)) return reply({ error: "internal" }, 500);
         const page = Number(url.searchParams.get("page") ?? 1);
         const all = fakeLeaderboard(region, boardTotal);
-        const players = all.slice((page - 1) * 50, page * 50);
-        return reply({ region, page, pageSize: 50, hasMore: all.length > page * 50, players });
+        const players = all.slice((page - 1) * boardPageSize, page * boardPageSize);
+        return reply({ region, page, pageSize: boardPageSize, hasMore: all.length > page * boardPageSize, players });
       }
       if (url.pathname === "/api/players") {
         const q = url.searchParams.get("search").toLowerCase();
