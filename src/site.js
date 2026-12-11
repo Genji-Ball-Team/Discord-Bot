@@ -101,14 +101,17 @@ export class Site {
     }
   }
 
-  /** A call to the bot's routes. A 404 or 409 is an answer (`{ status, error }`), not an error. */
+  /**
+   * A call to the bot's routes. A 404 or 409 is an answer (`{ status, error }`), not an error.
+   * `status` is the HTTP status, whatever the body has under that name (the sign-ups' tourney status).
+   */
   async bot(method, path, body) {
     const headers = { Accept: "application/json", Authorization: `Bearer ${this.token}` };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const init = { method, headers, body: body === undefined ? undefined : JSON.stringify(body) };
     const res = await this.request(this.base + "/api/bot" + path, init, `for ${method} /api/bot${path}`);
     const data = await res.json().catch(() => null);
-    if (res.ok || res.status === 404 || res.status === 409) return { status: res.status, ...data };
+    if (res.ok || res.status === 404 || res.status === 409) return { ...data, status: res.status };
     throw new SiteError(res.status, `The site answered ${res.status} for ${method} /api/bot${path}`);
   }
 

@@ -930,6 +930,16 @@ test("a match that keeps failing is skipped after 3 tries; one the site can't an
   assert.deepEqual(posted(), ["951", "950"]);
 });
 
+test("the bot routes' answer has the HTTP status, not the body's `status`", async () => {
+  const siteTourneys = new Map();
+  installFetch({ siteTourneys });
+  const t = siteTourney(siteTourneys);
+  const site = new Site({ ...ENV, SITE_TOKEN: "site-token" });
+  // The sign-ups' body says `status: "scheduled"` (the tourney's).
+  assert.equal((await site.signups(t.id)).status, 200);
+  assert.equal((await site.signups(999)).status, 404);
+});
+
 // ---------- regions ----------
 
 test("regions: lowercased, the first when missing, and never EU in place of an unknown one", async () => {
