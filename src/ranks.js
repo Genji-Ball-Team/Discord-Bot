@@ -216,7 +216,6 @@ export async function listTitles(env) {
   return { titles: results };
 }
 
-/** Linked Discord users by site player id, for the leaderboard's @mentions. */
 /**
  * The role each rank and title shows as on the leaderboards, by label: the rank roles, Unranked's, and
  * LEADERBOARD_TITLE_ROLES for God and Demigod (one role each, not the per-region ones Staff give).

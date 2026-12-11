@@ -197,10 +197,6 @@ export class Site {
     return this.get("/api/duels", { region });
   }
 
-  duelsUrl(region) {
-    return `${this.base}/duels?region=${region}`;
-  }
-
   playerUrl(id, region) {
     return `${this.base}/player?id=${id}&region=${region}`;
   }
