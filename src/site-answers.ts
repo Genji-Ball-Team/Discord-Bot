@@ -471,9 +471,14 @@ export function match(value: unknown, what: string): Match {
       lobby: text(tourney.lobby, `${what}.tourney.lobby`),
     },
     players: optList(m.players, `${what}.players`, matchPlayer),
-    rounds: optList(m.rounds, `${what}.rounds`, (r, at) => ({
-      result: optText(fields(r, at).result, `${at}.result`),
-    })),
+    // `GET /api/matches/:id` lists the rounds; the feed (`GET /api/matches`) sends their count, which
+    // the bot doesn't use.
+    rounds:
+      typeof m.rounds === "number"
+        ? undefined
+        : optList(m.rounds, `${what}.rounds`, (r, at) => ({
+            result: optText(fields(r, at).result, `${at}.result`),
+          })),
   };
 }
 

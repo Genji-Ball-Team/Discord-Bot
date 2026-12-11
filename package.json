@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261209.1",
-    "@genji-ball-team/style": "file:../genji-ball-team-style-2.0.0.tgz",
+    "@genji-ball-team/style": "^2.0.0",
     "@types/node": "^22.20.8",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",

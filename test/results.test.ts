@@ -81,9 +81,12 @@ const tourneyMatch = (fields: Partial<RawMatch> = {}): RawMatch => ({
   rounds: [...wins(19), { result: "NONE" }],
   ...fields,
 });
-// The feed's own copy of a match: players with ratings, no stats.
+// The feed's own copy of a match, shaped like `GET /api/matches`: players with ratings, no stats,
+// and `rounds` / `ratedRounds` as counts (only `GET /api/matches/:id` lists the rounds).
 const feedCopy = (m: RawMatch) => ({
   ...m,
+  rounds: m.rounds.length,
+  ratedRounds: m.rounds.filter((r) => r.result !== "NONE").length,
   players: m.players.map(({ id, name, ratingBefore, ratingAfter }) => ({
     id,
     name,
