@@ -172,6 +172,7 @@ export function installFetch({
       }
       const region = url.searchParams.get("region") ?? "eu";
       if (url.pathname === "/api/leaderboard") {
+        if (isDown(url)) return reply({ error: "internal" }, 500);
         const page = Number(url.searchParams.get("page") ?? 1);
         const all = fakeLeaderboard(region, boardTotal);
         const players = all.slice((page - 1) * 50, page * 50);

@@ -209,14 +209,23 @@ async function handleAutocomplete(env, interaction) {
   return json({ type: ResponseType.AUTOCOMPLETE, data: { choices } });
 }
 
-/** Every live board shows the same message: drawn once a refresh (its site requests), then one edit a board. */
+/**
+ * Every live board shows the same message: drawn once a refresh (its site requests), then one edit a
+ * board. A site error ends the refresh: the site isn't asked again for each board.
+ */
 async function refreshBoards(env, discord, site, budget) {
   const { results } = await env.DB.prepare("SELECT * FROM boards ORDER BY refreshed_at").all();
-  let message = null;
+  if (!results.length || budget() < 4) return;
+  let message;
+  try {
+    message = await liveBoard(env, site);
+  } catch (e) {
+    console.error("boards: the site didn't answer", e);
+    return;
+  }
   for (const b of results) {
-    if (budget() < (message ? 2 : 4)) return;
+    if (budget() < 2) return;
     try {
-      message ??= await liveBoard(env, site);
       await discord.editMessage(b.channel_id, b.message_id, message);
       await env.DB.prepare("UPDATE boards SET refreshed_at = ? WHERE channel_id = ?").bind(Date.now(), b.channel_id).run();
     } catch (e) {

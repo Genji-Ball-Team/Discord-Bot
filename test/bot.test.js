@@ -1071,3 +1071,16 @@ test("every live board shows one drawing of the leaderboard", async () => {
   assert.equal(siteReads(calls, "/api/titles"), 1);
 });
 
+test("a site error ends the live boards' refresh: the site is asked once, not once a board", async () => {
+  const calls = installFetch({ siteDown: (url) => url.pathname === "/api/leaderboard" });
+  const e = env({ LEADERBOARD_REFRESH_MINUTES: "5" });
+  for (const [channel, message] of [["c1", "m1"], ["c2", "m2"], ["c3", "m3"]]) {
+    await e.DB.prepare("INSERT INTO boards (channel_id, guild_id, message_id) VALUES (?, 'guild1', ?)").bind(channel, message).run();
+  }
+  await cron(e, NOW);
+  assert.equal(siteReads(calls, "/api/leaderboard"), 1);
+  assert.equal(calls.filter((c) => c.method === "PATCH" && /^\/channels\/c\d\//.test(c.path)).length, 0);
+  // The boards stay: tried again on the next refresh.
+  assert.equal((await e.DB.prepare("SELECT COUNT(*) AS n FROM boards").first()).n, 3);
+});
+
