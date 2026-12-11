@@ -137,7 +137,7 @@ Settings are `[vars]` in `wrangler.toml` (each has a comment there). Empty means
 | `TOURNEY_RESULTS_CHANNEL_ID` | A finished tourney's picture |
 | `RANKUP_CHANNEL_ID` | Rank-up posts |
 | `DUELS_CHANNEL_ID` | Duels |
-| `LOBBY_STATUS_CHANNEL_ID`, `LOBBY_STATUS_REGION` | The lobby status message, and the region it shows (`eu` or `na`) |
+| `LOBBY_STATUS_CHANNEL_ID`, `LOBBY_STATUS_REGION` | The lobby status message, and the region it shows (`eu` or `na`, either case; EU if empty, nothing and an error in the log for another value) |
 | `RANK_ROLES`, `UNRANKED_ROLE_ID` | The rank roles, lowest tier first, and the role below the first tier |
 | `GOD_ROLE_IDS`, `DEMIGOD_ROLE_IDS` | The titles, `region=role id` |
 | `LEADERBOARD_TITLE_ROLES` | The role God and Demigod show as on the leaderboards, `title=role id` |

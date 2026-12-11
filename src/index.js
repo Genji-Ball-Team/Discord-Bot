@@ -11,7 +11,7 @@ import { postDuels } from "./duels.js";
 import { refreshLobbyStatus } from "./lobbies.js";
 import { leaderboardEmojis, leaderboardRoles, link, listTitles, rankMinutes, ranksPending, runRanks, unlink } from "./ranks.js";
 import { postResults } from "./results.js";
-import { AUTOCOMPLETE_TIMEOUT_MS, Site } from "./site.js";
+import { AUTOCOMPLETE_TIMEOUT_MS, DEFAULT_REGION, Site } from "./site.js";
 import { autocompletePlayers, renderStats, resolvePlayer } from "./stats.js";
 import { minutes, setting } from "./time.js";
 import { callsSite, confirmButton, parseTourneyButton, postTourneyResults, runTournaments, signup, syncTourneys, tourneyMinutes } from "./tournament.js";
@@ -42,9 +42,9 @@ export function optionsOf(data) {
 const refreshMinutes = (env) => minutes(env.LEADERBOARD_REFRESH_MINUTES);
 /** What every leaderboard render needs from here: the roles its ranks and titles show as. */
 const boardOptions = (env, extra = {}) => ({ roles: leaderboardRoles(env), emojis: leaderboardEmojis(env), ...extra });
-/** The live leaderboard's message: EU page 1. */
+/** The live leaderboard's message: the first region's (EU) page 1. */
 const liveBoard = async (env, site) =>
-  (await renderLeaderboard(site, "eu", 1, boardOptions(env, { live: true, refreshMinutes: refreshMinutes(env) }))).message;
+  (await renderLeaderboard(site, DEFAULT_REGION, 1, boardOptions(env, { live: true, refreshMinutes: refreshMinutes(env) }))).message;
 
 const ADMINISTRATOR = 1n << 3n;
 

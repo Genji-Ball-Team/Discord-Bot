@@ -6,7 +6,7 @@
 // title's icon instead; a title without an icon shows its title's role, as before the icons.
 
 import { NO_PINGS, EMBED_COLOR } from "./discord.js";
-import { REGIONS, escapeMarkdown, regionOf, shownTier } from "./site.js";
+import { REGIONS, escapeMarkdown, regionInfo, regionOf, shownTier, unknownRegion } from "./site.js";
 
 const PAGE_SIZE = 20;
 const MAX_PAGES = 5;
@@ -60,6 +60,9 @@ export async function renderLeaderboard(
   { live = false, refreshMinutes = 5, roles = new Map(), emojis = new Map() } = {},
 ) {
   const region = regionOf(regionValue);
+  if (!region) {
+    return { region, page: 1, message: { content: unknownRegion(regionValue), embeds: [], components: [], allowed_mentions: NO_PINGS } };
+  }
   const page = Math.min(MAX_PAGES, Math.max(1, Number(pageValue) || 1));
   const from = (page - 1) * PAGE_SIZE + 1;
   const to = page * PAGE_SIZE;
@@ -67,7 +70,7 @@ export async function renderLeaderboard(
   const titled = (await site.titles(region).catch(() => null))?.titles ?? [];
   const titles = new Map(titled.map((t) => [t.id, t.title]));
   const players = await fetchRanks(site, region, from, to);
-  const info = REGIONS[region];
+  const info = regionInfo(region);
   const lines = players.length ? formatLines(players, titles, roles, emojis) : [page === 1 ? "Nobody is ranked here yet." : "No players on this page yet."];
   const description = lines.join("\n");
   const embed = {
@@ -85,8 +88,7 @@ export async function renderLeaderboard(
     {
       type: 1,
       components: [
-        button("EU", "lb:r:eu:1", region === "eu" ? 1 : 2, region === "eu"),
-        button("NA", "lb:r:na:1", region === "na" ? 1 : 2, region === "na"),
+        ...Object.values(REGIONS).map((r) => button(r.label, `lb:r:${r.id}:1`, region === r.id ? 1 : 2, region === r.id)),
         { type: 2, style: 5, label: "Full leaderboard", url: site.leaderboardUrl(region) },
       ],
     },
@@ -100,6 +102,6 @@ function button(label, customId, style, disabled) {
 
 /** A leaderboard button's target, or null for another button. */
 export function parseButton(customId) {
-  const m = /^lb:[rpxn]:(eu|na):(\d+)$/.exec(customId ?? "");
-  return m ? { region: m[1], page: Number(m[2]) } : null;
+  const m = /^lb:[rpxn]:([a-z]+):(\d+)$/.exec(customId ?? "");
+  return m && Object.hasOwn(REGIONS, m[1]) ? { region: m[1], page: Number(m[2]) } : null;
 }

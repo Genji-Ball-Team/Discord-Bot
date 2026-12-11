@@ -11,12 +11,26 @@ export const REGIONS = {
 /** Whether tourney sign-ups go to the site: SITE_TOKEN is set. Without it the bot keeps its own list. */
 export const signsUp = (env) => setting(env, "SITE_TOKEN") !== "";
 
-/** The region's label and flag; EU for anything else. */
-export const regionInfo = (region) => REGIONS[region] ?? REGIONS.eu;
+/** What a missing region option or setting means: the first region, as on the site. */
+export const DEFAULT_REGION = Object.keys(REGIONS)[0];
 
+/**
+ * A region option or setting as the bot uses it: lowercased ("NA" is "na"), DEFAULT_REGION when
+ * missing, and null for one the bot doesn't know. Never another region in its place.
+ */
 export function regionOf(value) {
-  return value === "na" ? "na" : "eu";
+  const region = String(value ?? "").trim().toLowerCase();
+  if (!region) return DEFAULT_REGION;
+  return Object.hasOwn(REGIONS, region) ? region : null;
 }
+
+/** The answer to a region option the bot doesn't know. */
+export const unknownRegion = (value) =>
+  `I don't know the region **${escapeMarkdown(String(value).slice(0, 20))}**. Pick ${Object.values(REGIONS).map((r) => r.label).join(" or ")}.`;
+
+/** The region's label and flag. One the bot doesn't know (new on the site) shows as its code, not as EU. */
+export const regionInfo = (region) =>
+  REGIONS[region] ?? { id: String(region ?? ""), label: String(region ?? "").toUpperCase() || "?", flag: "🌍" };
 
 class SiteError extends Error {
   constructor(status, message) {

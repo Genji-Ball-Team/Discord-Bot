@@ -4,11 +4,11 @@ import { mock, test } from "node:test";
 import { commands } from "../scripts/commands.js";
 import worker, { optionsOf } from "../src/index.js";
 import { parseButton, renderLeaderboard } from "../src/leaderboard.js";
-import { Site } from "../src/site.js";
+import { Site, regionInfo, regionOf } from "../src/site.js";
 import { Discord } from "../src/discord.js";
 import { listMessages, resultsMessage, runTournaments, signup } from "../src/tournament.js";
 import { resultsPost } from "../src/results.js";
-import { autocompletePlayers } from "../src/stats.js";
+import { autocompletePlayers, renderStats } from "../src/stats.js";
 import { minutes } from "../src/time.js";
 import { ENV, STAFF, fakeBrowser, fakeCtx, fakeD1, installFetch } from "./helpers.js";
 
@@ -928,6 +928,30 @@ test("a match that keeps failing is skipped after 3 tries; one the site can't an
   detailDown = false;
   await cron(e, RESULTS_MINUTE + 9 * 5 * 60_000);
   assert.deepEqual(posted(), ["951", "950"]);
+});
+
+// ---------- regions ----------
+
+test("regions: lowercased, the first when missing, and never EU in place of an unknown one", async () => {
+  assert.deepEqual(["NA", " eu ", "", undefined, "asia"].map(regionOf), ["na", "eu", "eu", "eu", null]);
+  assert.equal(regionInfo("asia").label, "ASIA");
+  assert.equal(parseButton("lb:r:asia:1"), null);
+  const calls = installFetch();
+  const { message } = await renderLeaderboard(new Site(ENV), "asia", 1);
+  assert.match(message.content, /I don't know the region \*\*asia\*\*\. Pick EU or NA\./);
+  assert.ok(!calls.some((c) => c.site));
+  assert.equal((await autocompletePlayers(new Site(ENV), "Fealthy", "asia")).length, 0);
+});
+
+test("/gr stats for a player rated only in a region the bot doesn't know: no error", async () => {
+  const site = {
+    player: async (id, region) => ({ player: { id, name: "Kenzo", regions: ["asia"], rating: region === "asia" ? { rating: 1500, rounds: 10, wins: 4 } : null } }),
+    history: async () => null,
+    stats: async () => null,
+    playerUrl: (id, region) => `https://genjiball.us/player?id=${id}&region=${region}`,
+  };
+  const { embeds } = await renderStats(site, "5");
+  assert.equal(embeds[0].title, "Kenzo — ASIA");
 });
 
 // ---------- leaderboard ----------

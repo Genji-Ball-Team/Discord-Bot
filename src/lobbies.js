@@ -54,7 +54,11 @@ const setState = (env, key, value) => env.DB.prepare("INSERT OR REPLACE INTO bot
 export async function refreshLobbyStatus(env, discord, site, budget) {
   const channelId = setting(env, "LOBBY_STATUS_CHANNEL_ID");
   if (!channelId || budget() < 3) return;
-  const region = regionOf(setting(env, "LOBBY_STATUS_REGION") || "eu");
+  const region = regionOf(setting(env, "LOBBY_STATUS_REGION"));
+  if (!region) {
+    console.error(`lobby status: LOBBY_STATUS_REGION "${setting(env, "LOBBY_STATUS_REGION")}" isn't a region the bot knows`);
+    return;
+  }
   const { lobbies = [] } = await site.lobbies(region);
   const message = lobbyStatusMessage(site, region, lobbies);
   const shown = JSON.stringify(message);
