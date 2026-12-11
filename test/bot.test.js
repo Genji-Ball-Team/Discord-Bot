@@ -6,7 +6,7 @@ import worker, { optionsOf } from "../src/index.js";
 import { parseButton, renderLeaderboard } from "../src/leaderboard.js";
 import { Site } from "../src/site.js";
 import { Discord } from "../src/discord.js";
-import { listMessages, runTournaments, signup } from "../src/tournament.js";
+import { listMessages, resultsMessage, runTournaments, signup } from "../src/tournament.js";
 import { resultsPost } from "../src/results.js";
 import { autocompletePlayers } from "../src/stats.js";
 import { minutes } from "../src/time.js";
@@ -415,6 +415,23 @@ test("a long list is split under 2,000 characters", () => {
   assert.equal(messages.join("\n").match(/<@/g).length, 120);
   assert.match(messages.at(-1), /Hosts: split the lobbies/);
   assert.deepEqual(listMessages({ name: "X" }, []), ["📋 **X** · **0 confirmed players**\nNobody confirmed, so this tournament has no players."]);
+});
+
+test("standings past Discord's embed limits are cut, saying how many lobbies are left out", () => {
+  const site = new Site(ENV);
+  const standings = Array.from({ length: 12 }, (_, i) => ({ place: i + 1, name: `A_Very_Long_Player_Name_${i}`.padEnd(40, "x"), wins: 3, kills: 10 }));
+  const lobbies = Array.from({ length: 30 }, (_, i) => ({ label: i === 0 ? "" : `Lobby ${i + 1}`, verified: true, standings }));
+  const embed = resultsMessage(site, { id: 7, name: "EU FFA", status: "done", lobbies }).embeds[0];
+  const size = embed.title.length + embed.description.length + embed.footer.text.length + embed.fields.reduce((n, f) => n + f.name.length + f.value.length, 0);
+  assert.ok(size <= 6000, `embed is ${size} characters`);
+  assert.ok(embed.fields.length < 25);
+  assert.ok(embed.fields.every((f) => f.name && f.value && f.value.length <= 1024));
+  assert.equal(embed.fields[0].name, "Lobby 1 · ✅ verified");
+  assert.equal(embed.description, `…and ${30 - embed.fields.length} more lobbies: open the tourney on genjiball.us for all the standings.`);
+  // A few lobbies: all of them, no line.
+  const small = resultsMessage(site, { id: 7, name: "EU FFA", status: "done", lobbies: lobbies.slice(1, 3) }).embeds[0];
+  assert.equal(small.fields.length, 2);
+  assert.equal(small.description, undefined);
 });
 
 test("a list the run can't send whole waits for the next run, and is posted once", async () => {

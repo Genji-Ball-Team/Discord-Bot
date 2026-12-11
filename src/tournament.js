@@ -127,31 +127,61 @@ export function listMessages(t, userIds, siteOnly = []) {
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
-/** The standings once an admin marks the tourney done on the site, or null. */
-function resultsMessage(site, t) {
+/** Discord's limits for an embed: all its text together, a field's value, its fields. */
+const EMBED_MAX = 6000;
+const FIELD_MAX = 1024;
+const FIELDS_MAX = 25;
+
+/** A lobby's standings as one embed field, under Discord's 1,024 characters for its value. */
+function standingsField(l, i) {
+  const lines = l.standings.map((s) => {
+    const place = MEDALS[s.place - 1] ?? `\`${s.place}.\``;
+    return `${place} **${escapeMarkdown(s.name)}** — ${s.wins} ${s.wins === 1 ? "win" : "wins"} · ${s.kills} ${s.kills === 1 ? "kill" : "kills"}`;
+  });
+  let value = "";
+  for (const [n, line] of lines.entries()) {
+    // Room kept for the "…and N more" line.
+    if (value.length + line.length + 1 > FIELD_MAX - 20) {
+      value += `\n…and ${lines.length - n} more`;
+      break;
+    }
+    value += (value ? "\n" : "") + line;
+  }
+  // Discord refuses an empty name or value.
+  const label = String(l.label ?? "").trim() || `Lobby ${i + 1}`;
+  return { name: `${label}${l.verified ? " · ✅ verified" : ""}`.slice(0, 256), value: value.trim() || "—" };
+}
+
+/**
+ * The standings once an admin marks the tourney done on the site, or null. Posted once, never
+ * edited: lobbies past Discord's limits for an embed (6,000 characters, 25 fields) are left out,
+ * with a line saying how many, and the title opens the site's page with all of them.
+ */
+export function resultsMessage(site, t) {
   if (t.status !== "done") return null;
   const lobbies = (t.lobbies ?? []).filter((l) => !l.void && l.standings?.length);
   if (!lobbies.length) return null;
-  const fields = lobbies.slice(0, 25).map((l) => {
-    const lines = l.standings.map((s) => {
-      const place = MEDALS[s.place - 1] ?? `\`${s.place}.\``;
-      return `${place} **${escapeMarkdown(s.name)}** — ${s.wins} ${s.wins === 1 ? "win" : "wins"} · ${s.kills} ${s.kills === 1 ? "kill" : "kills"}`;
-    });
-    let value = "";
-    for (const line of lines) {
-      if (value.length + line.length + 1 > 1024) break;
-      value += (value ? "\n" : "") + line;
-    }
-    return { name: `${l.label}${l.verified ? " · ✅ verified" : ""}`.slice(0, 256), value };
-  });
+  const title = `🏁 ${t.name.slice(0, 200)}: standings`;
+  const footer = "Most rounds won first, ties broken by kills. ✅: checked by an admin against the final screenshot.";
+  // Room kept for the description saying what was left out.
+  let room = EMBED_MAX - title.length - footer.length - 100;
+  const fields = [];
+  for (const [i, l] of lobbies.entries()) {
+    const field = standingsField(l, i);
+    if (fields.length === FIELDS_MAX || field.name.length + field.value.length > room) break;
+    room -= field.name.length + field.value.length;
+    fields.push(field);
+  }
+  const left = lobbies.length - fields.length;
   return {
     embeds: [
       {
-        title: `🏁 ${t.name.slice(0, 200)}: standings`,
+        title,
         url: site.tourneyUrl(t.id),
+        description: left ? `…and ${left} more ${left === 1 ? "lobby" : "lobbies"}: open the tourney on genjiball.us for all the standings.` : undefined,
         color: EMBED_COLOR,
         fields,
-        footer: { text: "Most rounds won first, ties broken by kills. ✅: checked by an admin against the final screenshot." },
+        footer: { text: footer },
       },
     ],
     allowed_mentions: NO_PINGS,
