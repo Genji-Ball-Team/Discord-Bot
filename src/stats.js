@@ -29,6 +29,12 @@ export async function resolvePlayer(site, value, region) {
   return (exact ?? players[0])?.id ?? null;
 }
 
+/**
+ * A name inside a code span: markdown escapes don't work there, so a backtick would end the span.
+ * It shows as a look-alike (ˋ) instead.
+ */
+const inCode = (text) => String(text).replace(/`/g, "ˋ");
+
 const pct = (part, whole) => (whole ? `${Math.round((part / whole) * 100)}%` : "—");
 const num = (n) => (n === null || n === undefined ? "—" : Math.round(n).toLocaleString("en-US"));
 
@@ -85,7 +91,7 @@ export async function renderStats(site, playerValue, regionValue) {
   }
   if (p.regions?.length > 1) {
     const other = p.regions.find((x) => x !== region);
-    if (other) fields.push({ name: "​", value: `Also ranked in ${regionInfo(other).label}: \`/gr stats player:${p.name} region:${other}\``, inline: false });
+    if (other) fields.push({ name: "​", value: `Also ranked in ${regionInfo(other).label}: \`/gr stats player:${inCode(p.name)} region:${other}\``, inline: false });
   }
   const aliases = (p.aliases ?? []).filter((a) => a !== p.name).slice(0, 5);
   return {
@@ -93,7 +99,7 @@ export async function renderStats(site, playerValue, regionValue) {
       {
         title: `${p.name} — ${info.label}`,
         url: site.playerUrl(p.id, region),
-        description: aliases.length ? `Also known as ${aliases.map((a) => `\`${a}\``).join(", ")}` : undefined,
+        description: aliases.length ? `Also known as ${aliases.map((a) => `\`${inCode(a)}\``).join(", ")}` : undefined,
         color: tierColor(shownTier(r)),
         fields,
         footer: { text: r?.inactiveSince ? "Inactive · genjiball.us" : "genjiball.us" },

@@ -964,6 +964,18 @@ test("/gr stats for a player rated only in a region the bot doesn't know: no err
   assert.equal(embeds[0].title, "Kenzo — ASIA");
 });
 
+test("/gr stats: a backtick in a name can't break out of its code span", async () => {
+  const site = {
+    player: async (id) => ({ player: { id, name: "Ken`zo", aliases: ["Ken`zo", "Old`*name*"], regions: ["eu", "na"], rating: { rating: 1500, rounds: 10, wins: 4 } } }),
+    history: async () => null,
+    stats: async () => null,
+    playerUrl: (id, region) => `https://genjiball.us/player?id=${id}&region=${region}`,
+  };
+  const { embeds } = await renderStats(site, "5");
+  assert.equal(embeds[0].description, "Also known as `Oldˋ*name*`");
+  assert.equal(embeds[0].fields.at(-1).value, "Also ranked in NA: `/gr stats player:Kenˋzo region:na`");
+});
+
 // ---------- leaderboard ----------
 
 test("leaderboard: page 2 is titled by its range, and the site's own page size is used", async () => {
