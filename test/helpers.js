@@ -8,7 +8,9 @@ export function fakeD1() {
   const db = new DatabaseSync(":memory:");
   // The schema is the migrations, in order, like `wrangler d1 migrations apply`.
   const dir = new URL("../migrations/", import.meta.url);
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+  for (const file of readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort()) {
     db.exec(readFileSync(new URL(file, dir), "utf8"));
   }
   const stmt = (sql, args = []) => ({
@@ -18,7 +20,11 @@ export function fakeD1() {
     // D1 answers a write with its row count under `meta`.
     run: async () => ({ meta: db.prepare(sql).run(...args) }),
   });
-  return { prepare: (sql) => stmt(sql), batch: async (list) => Promise.all(list.map((s) => s.run())), raw: db };
+  return {
+    prepare: (sql) => stmt(sql),
+    batch: async (list) => Promise.all(list.map((s) => s.run())),
+    raw: db,
+  };
 }
 
 export const ENV = {
@@ -37,7 +43,8 @@ export function fakeLeaderboard(region, total = 80) {
   return Array.from({ length: total }, (_, i) => ({
     rank: i + 1,
     id: (region === "na" ? 1000 : 0) + i + 1,
-    name: i === 0 ? (region === "eu" ? "Fealthy" : "NaKing") : i === 1 ? "Ipseity" : `Player${i + 1}`,
+    name:
+      i === 0 ? (region === "eu" ? "Fealthy" : "NaKing") : i === 1 ? "Ipseity" : `Player${i + 1}`,
     rating: 2000 - i * 10,
     rounds: 100,
     wins: 30,
@@ -83,29 +90,56 @@ export function installFetch({
   // A new fake site: nothing from the last test's is cached.
   clearSiteCache();
   globalThis.fetch = async (input, init = {}) => {
-    const url = new URL(typeof input === "string" ? input : input.url ?? String(input));
+    const url = new URL(typeof input === "string" ? input : (input.url ?? String(input)));
     const method = init.method ?? "GET";
     // A file upload (multipart): the message is its payload_json, the files are noted under `files`.
     const form = init.body instanceof FormData ? init.body : null;
-    const body = form ? JSON.parse(form.get("payload_json")) : init.body ? JSON.parse(init.body) : undefined;
-    const files = form ? [...form.entries()].filter(([k]) => k.startsWith("files[")).map(([, f]) => ({ name: f.name, type: f.type, size: f.size })) : undefined;
-    const reply = (data, status = 200) => new Response(data === null ? null : JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+    const body = form
+      ? JSON.parse(form.get("payload_json"))
+      : init.body
+        ? JSON.parse(init.body)
+        : undefined;
+    const files = form
+      ? [...form.entries()]
+          .filter(([k]) => k.startsWith("files["))
+          .map(([, f]) => ({ name: f.name, type: f.type, size: f.size }))
+      : undefined;
+    const reply = (data, status = 200) =>
+      new Response(data === null ? null : JSON.stringify(data), {
+        status,
+        headers: { "Content-Type": "application/json" },
+      });
 
     if (url.hostname === "genjiball.us") {
-      calls.push({ site: true, method, path: url.pathname + url.search, body, auth: init.headers?.Authorization });
+      calls.push({
+        site: true,
+        method,
+        path: url.pathname + url.search,
+        body,
+        auth: init.headers?.Authorization,
+      });
       // The bot's sign-ups (genjiball-ranked src/tourney/botSignups.ts), on `siteSignups`.
       const bot = /^\/api\/bot\/tourneys\/(\d+)\/signups(?:\/(\d+|[a-z]\w*))?$/.exec(url.pathname);
       if (bot) {
-        if (init.headers?.Authorization !== "Bearer site-token") return reply({ error: "unauthorized" }, 401);
+        if (init.headers?.Authorization !== "Bearer site-token")
+          return reply({ error: "unauthorized" }, 401);
         if (isDown(url)) return reply({ error: "internal" }, 500);
         const tourney = siteTourneys.get(Number(bot[1]));
         if (!tourney) return reply({ error: "not_found" }, 404);
         const list = signupsOf(siteSignups, tourney.id);
         const state = () => {
           const count = list.filter((s) => !s.removed).length;
-          return { capacity: 10, signups: { open: tourney.status === "scheduled", count, full: count >= 10 } };
+          return {
+            capacity: 10,
+            signups: { open: tourney.status === "scheduled", count, full: count >= 10 },
+          };
         };
-        if (method === "GET") return reply({ status: tourney.status, ...state(), entries: list.filter((s) => !s.removed) });
+        if (method === "GET")
+          return reply({
+            status: tourney.status,
+            ...state(),
+            entries: list.filter((s) => !s.removed),
+          });
         if (tourney.status !== "scheduled") return reply({ error: "closed" }, 409);
         if (method === "DELETE") {
           const i = list.findIndex((s) => s.discordUserId === bot[2] && !s.removed);
@@ -120,9 +154,14 @@ export function installFetch({
           else if (named?.removed) status = "removed";
           else if (named) status = named.discordUserId ? "name_taken" : "linked";
           if (status === "linked") named.discordUserId = discordUserId;
-          if (status === "created") list.push({ name, discordUserId, signedUpAt: "2026-10-06T10:00:00Z" });
+          if (status === "created")
+            list.push({ name, discordUserId, signedUpAt: "2026-10-06T10:00:00Z" });
           const row = list.find((s) => s.discordUserId === discordUserId && !s.removed);
-          return { discordUserId, status, signup: row ? { name: row.name, signedUpAt: row.signedUpAt } : null };
+          return {
+            discordUserId,
+            status,
+            signup: row ? { name: row.name, signedUpAt: row.signedUpAt } : null,
+          };
         });
         return reply({ results, ...state() }, 201);
       }
@@ -134,7 +173,11 @@ export function installFetch({
         const limit = Number(url.searchParams.get("limit") ?? 20);
         const next = feed.entries.filter((e) => e.seq > Number(after));
         const page = next.slice(0, limit);
-        return reply({ cursor: String(page.at(-1)?.seq ?? after), hasMore: next.length > limit, matches: page.map((e) => e.match) });
+        return reply({
+          cursor: String(page.at(-1)?.seq ?? after),
+          hasMore: next.length > limit,
+          matches: page.map((e) => e.match),
+        });
       }
       const detail = /^\/api\/matches\/(\d+)$/.exec(url.pathname);
       if (detail) {
@@ -146,25 +189,46 @@ export function installFetch({
         if (isDown(url)) return reply({ error: "internal" }, 500);
         const mine = [...siteTourneys.values()]
           .filter((t) => t.region === (url.searchParams.get("region") ?? "eu"))
-          .map((t) => ({ ...t, signups: { open: t.status === "scheduled", count: signupsOf(siteSignups, t.id).filter((s) => !s.removed).length } }));
-        const upcoming = mine.filter((t) => t.status === "scheduled" || t.status === "live").sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+          .map((t) => ({
+            ...t,
+            signups: {
+              open: t.status === "scheduled",
+              count: signupsOf(siteSignups, t.id).filter((s) => !s.removed).length,
+            },
+          }));
+        const upcoming = mine
+          .filter((t) => t.status === "scheduled" || t.status === "live")
+          .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
         const past = mine.filter((t) => t.status === "done" || t.status === "cancelled");
         return reply({ region: url.searchParams.get("region"), page: 1, upcoming, past });
       }
       if (url.pathname === "/api/tiers") {
         const ids = url.searchParams.get("players").split(",").map(Number);
-        return reply({ players: ids.filter((id) => tiers.has(id)).map((id) => ({ id, ...tiers.get(id) })) });
+        return reply({
+          players: ids.filter((id) => tiers.has(id)).map((id) => ({ id, ...tiers.get(id) })),
+        });
       }
       if (url.pathname === "/api/lobbies") {
         if (isDown(url)) return reply({ error: "internal" }, 500);
-        return reply({ region: url.searchParams.get("region"), lobbies: lobbies[url.searchParams.get("region")] ?? [] });
+        return reply({
+          region: url.searchParams.get("region"),
+          lobbies: lobbies[url.searchParams.get("region")] ?? [],
+        });
       }
       if (url.pathname === "/api/duels") {
         if (isDown(url)) return reply({ error: "internal" }, 500);
         const list = [...(duels[url.searchParams.get("region")] ?? [])].sort((a, b) => b.id - a.id);
-        return reply({ region: url.searchParams.get("region"), hasMore: list.length > 30, duels: list.slice(0, 30) });
+        return reply({
+          region: url.searchParams.get("region"),
+          hasMore: list.length > 30,
+          duels: list.slice(0, 30),
+        });
       }
-      if (url.pathname === "/api/titles") return reply({ region: url.searchParams.get("region"), titles: titles[url.searchParams.get("region")] ?? [] });
+      if (url.pathname === "/api/titles")
+        return reply({
+          region: url.searchParams.get("region"),
+          titles: titles[url.searchParams.get("region")] ?? [],
+        });
       const pub = /^\/api\/tourneys\/(\d+)$/.exec(url.pathname);
       if (pub) {
         if (isDown(url)) return reply({ error: "internal" }, 500);
@@ -177,13 +241,25 @@ export function installFetch({
         const page = Number(url.searchParams.get("page") ?? 1);
         const all = fakeLeaderboard(region, boardTotal);
         const players = all.slice((page - 1) * boardPageSize, page * boardPageSize);
-        return reply({ region, page, pageSize: boardPageSize, hasMore: all.length > page * boardPageSize, players });
+        return reply({
+          region,
+          page,
+          pageSize: boardPageSize,
+          hasMore: all.length > page * boardPageSize,
+          players,
+        });
       }
       if (url.pathname === "/api/players") {
         const q = url.searchParams.get("search").toLowerCase();
         const players = fakeLeaderboard("eu")
           .filter((p) => p.name.toLowerCase().includes(q))
-          .map((p) => ({ id: p.id, name: p.name, rating: p.rating, tier: p.tier, matchedAlias: null }));
+          .map((p) => ({
+            id: p.id,
+            name: p.name,
+            rating: p.rating,
+            tier: p.tier,
+            matchedAlias: null,
+          }));
         return reply({ region, players });
       }
       let m = /^\/api\/players\/(\d+)$/.exec(url.pathname);
@@ -197,15 +273,43 @@ export function installFetch({
             name: id === 1 ? "Fealthy" : `Player${id}`,
             aliases: id === 1 ? ["Fealthy", "OldName"] : [],
             regions: ["eu", "na"],
-            rating: { rank: id, id, name: "Fealthy", rating: 2000, rounds: 120, wins: 48, tier: { label: "Grandmaster", color: [255, 140, 0], threshold: 1900 }, inactiveSince: null, nextTier: { label: "Ascendant", threshold: 2200 } },
+            rating: {
+              rank: id,
+              id,
+              name: "Fealthy",
+              rating: 2000,
+              rounds: 120,
+              wins: 48,
+              tier: { label: "Grandmaster", color: [255, 140, 0], threshold: 1900 },
+              inactiveSince: null,
+              nextTier: { label: "Ascendant", threshold: 2200 },
+            },
           },
           matches: [],
         });
       }
       m = /^\/api\/players\/(\d+)\/history$/.exec(url.pathname);
-      if (m) return reply({ region, peak: { rating: 2087 }, streak: 3, bestStreak: 9, form: { rounds: 20, wins: 8, averagePosition: 2.1 } });
+      if (m)
+        return reply({
+          region,
+          peak: { rating: 2087 },
+          streak: 3,
+          bestStreak: 9,
+          form: { rounds: 20, wins: 8, averagePosition: 2.1 },
+        });
       m = /^\/api\/players\/(\d+)\/stats$/.exec(url.pathname);
-      if (m) return reply({ region, stats: { rounds: 120, kills: 300, deflects: 500, touches: 610, deflectRounds: 100, averagePosition: 2.4 } });
+      if (m)
+        return reply({
+          region,
+          stats: {
+            rounds: 120,
+            kills: 300,
+            deflects: 500,
+            touches: 610,
+            deflectRounds: 100,
+            averagePosition: 2.4,
+          },
+        });
       return reply({ error: "not_found" }, 404);
     }
 
@@ -213,7 +317,8 @@ export function installFetch({
       const path = url.pathname.replace("/api/v10", "");
       calls.push({ method, path, body, query: url.search, ...(files && { files }) });
       const down = discordDown({ method, path });
-      if (down === 429) return reply({ message: "You are being rate limited.", retry_after: 0 }, 429);
+      if (down === 429)
+        return reply({ message: "You are being rate limited.", retry_after: 0 }, 429);
       if (down === 404) return reply({ message: "Unknown Message", code: 10008 }, 404);
       if (down) return reply({ message: "Internal Server Error" }, 500);
       let m;
@@ -223,12 +328,15 @@ export function installFetch({
       if (method === "POST" && (m = /^\/channels\/([^/]+)\/messages$/.exec(path))) {
         if (m[1].startsWith("dm-")) {
           const user = m[1].slice(3);
-          if (closedDms.has(user)) return reply({ message: "Cannot send messages to this user", code: 50007 }, 403);
+          if (closedDms.has(user))
+            return reply({ message: "Cannot send messages to this user", code: 50007 }, 403);
         }
         return reply({ id: String(nextId++), channel_id: m[1], ...body });
       }
-      if (method === "PATCH" && /^\/channels\/[^/]+\/messages\/[^/]+$/.test(path)) return reply({ id: "x", ...body });
-      if (method === "DELETE" && /^\/channels\/[^/]+\/messages\/[^/]+$/.test(path)) return reply(null, 204);
+      if (method === "PATCH" && /^\/channels\/[^/]+\/messages\/[^/]+$/.test(path))
+        return reply({ id: "x", ...body });
+      if (method === "DELETE" && /^\/channels\/[^/]+\/messages\/[^/]+$/.test(path))
+        return reply(null, 204);
       if (method === "GET" && /^\/guilds\/[^/]+\/members$/.test(path)) {
         const after = url.searchParams.get("after") ?? "0";
         return reply(members.filter((m) => BigInt(m.user.id) > BigInt(after)).slice(0, 1000));
@@ -270,7 +378,9 @@ export function fakeBrowser({ down = false } = {}) {
     quickAction: async (action, options) => {
       shots.push({ action, ...options });
       if (down) return new Response("browser error", { status: 500 });
-      return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), { headers: { "Content-Type": "image/png" } });
+      return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), {
+        headers: { "Content-Type": "image/png" },
+      });
     },
   };
 }

@@ -17,7 +17,8 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** One lobby's players: the count, then each name on its own line (none from a host tool too old to send them). */
 function playerLines(lobby) {
   const lines = [`👥 **${plural(lobby.players, "Current Player")}**`];
-  if (Array.isArray(lobby.names)) lines.push(...lobby.names.map((name, i) => `${i + 1}. ${escapeMarkdown(name)}`));
+  if (Array.isArray(lobby.names))
+    lines.push(...lobby.names.map((name, i) => `${i + 1}. ${escapeMarkdown(name)}`));
   return lines;
 }
 
@@ -54,7 +55,9 @@ export async function refreshLobbyStatus(env, discord, site, budget) {
   if (!channelId || budget() < 3) return;
   const region = regionOf(setting(env, "LOBBY_STATUS_REGION"));
   if (!region) {
-    console.error(`lobby status: LOBBY_STATUS_REGION "${setting(env, "LOBBY_STATUS_REGION")}" isn't a region the bot knows`);
+    console.error(
+      `lobby status: LOBBY_STATUS_REGION "${setting(env, "LOBBY_STATUS_REGION")}" isn't a region the bot knows`,
+    );
     return;
   }
   const { lobbies = [] } = await site.lobbies(region);

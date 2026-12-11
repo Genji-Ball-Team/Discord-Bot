@@ -5,19 +5,50 @@
 // All commands are under /gr. Everyone can use /gr stats; the rest is for Staff (STAFF_ROLE_ID, or
 // server admins).
 
-import { Discord, EPHEMERAL, InteractionType, NO_PINGS, ResponseType, lostAccess, verifyRequest } from "./discord.js";
+import {
+  Discord,
+  EPHEMERAL,
+  InteractionType,
+  NO_PINGS,
+  ResponseType,
+  lostAccess,
+  verifyRequest,
+} from "./discord.js";
 import { parseButton, renderLeaderboard } from "./leaderboard.js";
 import { postDuels } from "./duels.js";
 import { refreshLobbyStatus } from "./lobbies.js";
-import { leaderboardEmojis, leaderboardRoles, link, listTitles, rankMinutes, ranksPending, runRanks, unlink } from "./ranks.js";
+import {
+  leaderboardEmojis,
+  leaderboardRoles,
+  link,
+  listTitles,
+  rankMinutes,
+  ranksPending,
+  runRanks,
+  unlink,
+} from "./ranks.js";
 import { postResults } from "./results.js";
 import { AUTOCOMPLETE_TIMEOUT_MS, DEFAULT_REGION, Site } from "./site.js";
 import { autocompletePlayers, renderStats, resolvePlayer } from "./stats.js";
 import { minutes, setting } from "./time.js";
-import { callsSite, confirmButton, parseTourneyButton, postTourneyResults, runTournaments, signup, syncTourneys, tourneyMinutes } from "./tournament.js";
+import {
+  callsSite,
+  confirmButton,
+  parseTourneyButton,
+  postTourneyResults,
+  runTournaments,
+  signup,
+  syncTourneys,
+  tourneyMinutes,
+} from "./tournament.js";
 
-const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
-const privateReply = (content) => json({ type: ResponseType.MESSAGE, data: { content, flags: EPHEMERAL, allowed_mentions: NO_PINGS } });
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+const privateReply = (content) =>
+  json({
+    type: ResponseType.MESSAGE,
+    data: { content, flags: EPHEMERAL, allowed_mentions: NO_PINGS },
+  });
 
 /** `/gr <group> <sub> options…` → { path: ["host", "tournament"], options, focused }. */
 export function optionsOf(data) {
@@ -41,10 +72,21 @@ export function optionsOf(data) {
 
 const refreshMinutes = (env) => minutes(env.LEADERBOARD_REFRESH_MINUTES);
 /** What every leaderboard render needs from here: the roles its ranks and titles show as. */
-const boardOptions = (env, extra = {}) => ({ roles: leaderboardRoles(env), emojis: leaderboardEmojis(env), ...extra });
+const boardOptions = (env, extra = {}) => ({
+  roles: leaderboardRoles(env),
+  emojis: leaderboardEmojis(env),
+  ...extra,
+});
 /** The live leaderboard's message: the first region's (EU) page 1. */
 const liveBoard = async (env, site) =>
-  (await renderLeaderboard(site, DEFAULT_REGION, 1, boardOptions(env, { live: true, refreshMinutes: refreshMinutes(env) }))).message;
+  (
+    await renderLeaderboard(
+      site,
+      DEFAULT_REGION,
+      1,
+      boardOptions(env, { live: true, refreshMinutes: refreshMinutes(env) }),
+    )
+  ).message;
 
 const ADMINISTRATOR = 1n << 3n;
 
@@ -61,7 +103,9 @@ export function isStaff(env, member) {
 
 async function setupLeaderboard(env, discord, site, interaction, channelId) {
   const message = await liveBoard(env, site);
-  const existing = await env.DB.prepare("SELECT message_id FROM boards WHERE channel_id = ?").bind(channelId).first();
+  const existing = await env.DB.prepare("SELECT message_id FROM boards WHERE channel_id = ?")
+    .bind(channelId)
+    .first();
   let messageId = null;
   if (existing) {
     try {
@@ -81,7 +125,9 @@ async function setupLeaderboard(env, discord, site, interaction, channelId) {
       throw e;
     }
   }
-  await env.DB.prepare("INSERT OR REPLACE INTO boards (channel_id, guild_id, message_id) VALUES (?, ?, ?)")
+  await env.DB.prepare(
+    "INSERT OR REPLACE INTO boards (channel_id, guild_id, message_id) VALUES (?, ?, ?)",
+  )
     .bind(channelId, interaction.guild_id, messageId)
     .run();
   return `The live leaderboard is in <#${channelId}>. It updates every ${refreshMinutes(env)} minutes. Delete the message to stop it.`;
@@ -90,7 +136,11 @@ async function setupLeaderboard(env, discord, site, interaction, channelId) {
 async function failSoftly(discord, token, error) {
   console.error(error);
   await discord
-    .editOriginal(token, { content: "Something went wrong talking to the site or Discord. Try again in a minute.", embeds: [], components: [] })
+    .editOriginal(token, {
+      content: "Something went wrong talking to the site or Discord. Try again in a minute.",
+      embeds: [],
+      components: [],
+    })
     .catch(() => null);
 }
 
@@ -107,40 +157,79 @@ function deferred(ctx, discord, interaction, work, { ephemeral = false } = {}) {
       }
     })(),
   );
-  return json({ type: ResponseType.DEFERRED_MESSAGE, data: ephemeral ? { flags: EPHEMERAL } : undefined });
+  return json({
+    type: ResponseType.DEFERRED_MESSAGE,
+    data: ephemeral ? { flags: EPHEMERAL } : undefined,
+  });
 }
 
 async function handleCommand(env, ctx, interaction) {
-  if (interaction.data.name !== "gr") return privateReply("I don't know that command. All my commands start with `/gr`.");
+  if (interaction.data.name !== "gr")
+    return privateReply("I don't know that command. All my commands start with `/gr`.");
   const discord = new Discord(env);
   const site = new Site(env);
   const { path, options } = optionsOf(interaction.data);
   const command = path.join(" ");
 
   if (command === "stats") {
-    return deferred(ctx, discord, interaction, () => renderStats(site, options.player, options.region));
+    return deferred(ctx, discord, interaction, () =>
+      renderStats(site, options.player, options.region),
+    );
   }
 
   // Everything else is staff only, and only in the server.
   if (!interaction.guild_id) return privateReply("Use this in the server, not in DMs.");
-  if (!isStaff(env, interaction.member)) return privateReply("Only **Staff** can use this. Everyone can use `/gr stats`.");
+  if (!isStaff(env, interaction.member))
+    return privateReply("Only **Staff** can use this. Everyone can use `/gr stats`.");
 
   switch (command) {
     case "leaderboard":
-      return deferred(ctx, discord, interaction, async () => (await renderLeaderboard(site, options.region, options.page, boardOptions(env))).message);
+      return deferred(
+        ctx,
+        discord,
+        interaction,
+        async () =>
+          (await renderLeaderboard(site, options.region, options.page, boardOptions(env))).message,
+      );
     case "setup leaderboard":
-      return deferred(ctx, discord, interaction, () => setupLeaderboard(env, discord, site, interaction, options.channel ?? interaction.channel_id), {
-        ephemeral: true,
-      });
+      return deferred(
+        ctx,
+        discord,
+        interaction,
+        () =>
+          setupLeaderboard(
+            env,
+            discord,
+            site,
+            interaction,
+            options.channel ?? interaction.channel_id,
+          ),
+        {
+          ephemeral: true,
+        },
+      );
     case "results":
-      return deferred(ctx, discord, interaction, () => postTourneyResults(env, discord, site, options.tourney), { ephemeral: true });
+      return deferred(
+        ctx,
+        discord,
+        interaction,
+        () => postTourneyResults(env, discord, site, options.tourney),
+        { ephemeral: true },
+      );
     case "link":
     case "unlink": {
       // The member as the command resolved it: their roles, without asking Discord again.
-      const member = { userId: options.user, has: interaction.data.resolved?.members?.[options.user]?.roles ?? [] };
+      const member = {
+        userId: options.user,
+        has: interaction.data.resolved?.members?.[options.user]?.roles ?? [],
+      };
       const work =
         command === "link"
-          ? async () => link(env, discord, site, { ...member, playerId: await resolvePlayer(site, options.player) })
+          ? async () =>
+              link(env, discord, site, {
+                ...member,
+                playerId: await resolvePlayer(site, options.player),
+              })
           : () => unlink(env, discord, member);
       return deferred(ctx, discord, interaction, work, { ephemeral: true });
     }
@@ -152,7 +241,12 @@ async function handleCommand(env, ctx, interaction) {
 async function handleButton(env, ctx, interaction) {
   const tourney = parseTourneyButton(interaction.data.custom_id);
   if (tourney?.action === "conf") {
-    const { message, refresh } = await confirmButton(env, new Discord(env), interaction, tourney.id);
+    const { message, refresh } = await confirmButton(
+      env,
+      new Discord(env),
+      interaction,
+      tourney.id,
+    );
     if (refresh) ctx.waitUntil(refresh());
     return json({ type: ResponseType.UPDATE_MESSAGE, data: message });
   }
@@ -163,11 +257,20 @@ async function handleButton(env, ctx, interaction) {
   const discord = new Discord(env);
   const site = new Site(env);
   // The live board stays the same for everyone: its buttons open a private copy.
-  const live = interaction.message?.id ? await env.DB.prepare("SELECT 1 FROM boards WHERE message_id = ?").bind(interaction.message.id).first() : null;
+  const live = interaction.message?.id
+    ? await env.DB.prepare("SELECT 1 FROM boards WHERE message_id = ?")
+        .bind(interaction.message.id)
+        .first()
+    : null;
   ctx.waitUntil(
     (async () => {
       try {
-        const { message } = await renderLeaderboard(site, target.region, target.page, boardOptions(env));
+        const { message } = await renderLeaderboard(
+          site,
+          target.region,
+          target.page,
+          boardOptions(env),
+        );
         await discord.editOriginal(interaction.token, message);
       } catch (e) {
         if (live) await failSoftly(discord, interaction.token, e);
@@ -175,7 +278,11 @@ async function handleButton(env, ctx, interaction) {
       }
     })(),
   );
-  return json(live ? { type: ResponseType.DEFERRED_MESSAGE, data: { flags: EPHEMERAL } } : { type: ResponseType.DEFERRED_UPDATE });
+  return json(
+    live
+      ? { type: ResponseType.DEFERRED_MESSAGE, data: { flags: EPHEMERAL } }
+      : { type: ResponseType.DEFERRED_UPDATE },
+  );
 }
 
 /** A sign-up button or form, answered privately: at once, or once the site has. */
@@ -205,7 +312,12 @@ function handleForm(env, ctx, interaction) {
 async function handleAutocomplete(env, interaction) {
   const { focused, options } = optionsOf(interaction.data);
   let choices = [];
-  if (focused?.name === "player") choices = await autocompletePlayers(new Site(env, { timeoutMs: AUTOCOMPLETE_TIMEOUT_MS }), focused.value, options.region);
+  if (focused?.name === "player")
+    choices = await autocompletePlayers(
+      new Site(env, { timeoutMs: AUTOCOMPLETE_TIMEOUT_MS }),
+      focused.value,
+      options.region,
+    );
   return json({ type: ResponseType.AUTOCOMPLETE, data: { choices } });
 }
 
@@ -227,9 +339,12 @@ async function refreshBoards(env, discord, site, budget) {
     if (budget() < 2) return;
     try {
       await discord.editMessage(b.channel_id, b.message_id, message);
-      await env.DB.prepare("UPDATE boards SET refreshed_at = ? WHERE channel_id = ?").bind(Date.now(), b.channel_id).run();
+      await env.DB.prepare("UPDATE boards SET refreshed_at = ? WHERE channel_id = ?")
+        .bind(Date.now(), b.channel_id)
+        .run();
     } catch (e) {
-      if (lostAccess(e)) await env.DB.prepare("DELETE FROM boards WHERE channel_id = ?").bind(b.channel_id).run();
+      if (lostAccess(e))
+        await env.DB.prepare("DELETE FROM boards WHERE channel_id = ?").bind(b.channel_id).run();
       else console.error(e);
     }
   }
@@ -273,9 +388,13 @@ export default {
     const now = event.scheduledTime ?? Date.now();
     const minute = new Date(now).getUTCMinutes();
     // DMs and lists first: they can't wait. Then new or changed tourneys from the site.
-    await runTournaments(env, discord, site, budget, now).catch((e) => console.error("tournaments", e));
+    await runTournaments(env, discord, site, budget, now).catch((e) =>
+      console.error("tournaments", e),
+    );
     if (minute % tourneyMinutes(env) === 0) {
-      await syncTourneys(env, discord, site, budget, now).catch((e) => console.error("tourney sync", e));
+      await syncTourneys(env, discord, site, budget, now).catch((e) =>
+        console.error("tourney sync", e),
+      );
     }
     // Tournament results: the site rates matches every 10 minutes, so every 5 is soon enough.
     if (minute % 5 === 2) {
@@ -287,7 +406,9 @@ export default {
       await refreshBoards(env, discord, site, budget).catch((e) => console.error("boards", e));
     }
     // The lobby status: every minute, as often as the host tool's heartbeats.
-    await refreshLobbyStatus(env, discord, site, budget).catch((e) => console.error("lobby status", e));
+    await refreshLobbyStatus(env, discord, site, budget).catch((e) =>
+      console.error("lobby status", e),
+    );
     // Rank roles, out of step with the rest, or the next minute when the last check ran out of budget.
     if (minute % rankMinutes(env) === 4 % rankMinutes(env) || (await ranksPending(env))) {
       await runRanks(env, discord, site, budget, now).catch((e) => console.error("ranks", e));

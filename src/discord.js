@@ -4,7 +4,13 @@
 
 const API = "https://discord.com/api/v10";
 
-export const InteractionType = { PING: 1, COMMAND: 2, COMPONENT: 3, AUTOCOMPLETE: 4, MODAL_SUBMIT: 5 };
+export const InteractionType = {
+  PING: 1,
+  COMMAND: 2,
+  COMPONENT: 3,
+  AUTOCOMPLETE: 4,
+  MODAL_SUBMIT: 5,
+};
 export const ResponseType = {
   PONG: 1,
   MESSAGE: 4,
@@ -45,10 +51,18 @@ export async function verifyRequest(request, publicKey, nowMs = Date.now()) {
   const keyBytes = hexToBytes(publicKey ?? "");
   const body = await request.text();
   if (!signature || !timestamp || !keyBytes) return { ok: false, body };
-  if (!(Math.abs(nowMs - Number(timestamp) * 1000) <= SIGNATURE_MAX_AGE_MS)) return { ok: false, body };
+  if (!(Math.abs(nowMs - Number(timestamp) * 1000) <= SIGNATURE_MAX_AGE_MS))
+    return { ok: false, body };
   try {
-    const key = await crypto.subtle.importKey("raw", keyBytes, { name: "Ed25519" }, false, ["verify"]);
-    const ok = await crypto.subtle.verify("Ed25519", key, signature, new TextEncoder().encode(timestamp + body));
+    const key = await crypto.subtle.importKey("raw", keyBytes, { name: "Ed25519" }, false, [
+      "verify",
+    ]);
+    const ok = await crypto.subtle.verify(
+      "Ed25519",
+      key,
+      signature,
+      new TextEncoder().encode(timestamp + body),
+    );
     return { ok, body };
   } catch {
     return { ok: false, body };
@@ -63,7 +77,8 @@ class DiscordError extends Error {
 }
 
 /** The channel or message is gone, or the bot can't see it any more. */
-export const lostAccess = (e) => e instanceof DiscordError && (e.status === 403 || e.status === 404);
+export const lostAccess = (e) =>
+  e instanceof DiscordError && (e.status === 403 || e.status === 404);
 
 /** Longest wait before a retry, in seconds. */
 const MAX_RETRY_WAIT = 5;
@@ -94,7 +109,11 @@ async function send(token, method, path, body, auth) {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch (e) {
-    if (e?.name === "TimeoutError") throw new DiscordError(0, `no answer to ${method} ${path} within ${REQUEST_TIMEOUT_MS / 1000} s`);
+    if (e?.name === "TimeoutError")
+      throw new DiscordError(
+        0,
+        `no answer to ${method} ${path} within ${REQUEST_TIMEOUT_MS / 1000} s`,
+      );
     // No connection: no answer, like a timeout.
     throw new DiscordError(0, `no answer to ${method} ${path}: ${e?.message ?? e}`);
   }
@@ -123,7 +142,9 @@ export class Discord {
         const info = await res.json().catch(() => ({}));
         const wait = retryAfter(res, info);
         const global = info.global === true || res.headers.get("X-RateLimit-Scope") === "global";
-        console.warn(`Discord rate limit${global ? " (global)" : ""} on ${method} ${path}: wait ${wait} s`);
+        console.warn(
+          `Discord rate limit${global ? " (global)" : ""} on ${method} ${path}: wait ${wait} s`,
+        );
         // A longer wait than this is left to the next cron run (or the user's next try).
         const again = retry && wait <= MAX_RETRY_WAIT;
         // A global limit holds every route: this run makes no more requests after the retry.
@@ -145,7 +166,9 @@ export class Discord {
 
   // Interaction follow-ups use the interaction token, not the bot token.
   editOriginal(token, message) {
-    return this.call("PATCH", `/webhooks/${this.appId}/${token}/messages/@original`, message, { auth: false });
+    return this.call("PATCH", `/webhooks/${this.appId}/${token}/messages/@original`, message, {
+      auth: false,
+    });
   }
 
   sendMessage(channelId, message) {
@@ -155,7 +178,10 @@ export class Discord {
   /** A message with one file attached: `file` is `{ name, type, data }`, `data` the bytes. */
   sendFile(channelId, message, file) {
     const form = new FormData();
-    form.set("payload_json", JSON.stringify({ ...message, attachments: [{ id: 0, filename: file.name }] }));
+    form.set(
+      "payload_json",
+      JSON.stringify({ ...message, attachments: [{ id: 0, filename: file.name }] }),
+    );
     form.set("files[0]", new Blob([file.data], { type: file.type }), file.name);
     return this.call("POST", `/channels/${channelId}/messages`, form);
   }

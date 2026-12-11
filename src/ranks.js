@@ -38,12 +38,15 @@ const titleRoles = (env) =>
   [
     ["God", env.GOD_ROLE_IDS],
     ["Demigod", env.DEMIGOD_ROLE_IDS],
-  ].flatMap(([title, value]) => pairs(value).map(([region, roleId]) => ({ title, region, roleId })));
+  ].flatMap(([title, value]) =>
+    pairs(value).map(([region, roleId]) => ({ title, region, roleId })),
+  );
 
 const ranksOn = (env) => rankRoles(env).length > 0 && guildOf(env) !== "";
 
 /** Every role the bot gives or takes: the tiers' and Unranked. */
-const managedRoles = (env) => [...rankRoles(env).map((r) => r.roleId), unrankedRole(env)].filter(Boolean);
+const managedRoles = (env) =>
+  [...rankRoles(env).map((r) => r.roleId), unrankedRole(env)].filter(Boolean);
 
 /** Where a tier label stands in RANK_ROLES, -1 for none (Unranked) or a tier without a role. */
 const tierIndex = (env, label) => rankRoles(env).findIndex((r) => r.label === label);
@@ -51,11 +54,15 @@ const tierIndex = (env, label) => rankRoles(env).findIndex((r) => r.label === la
 /** A player's rank: their highest tier in any region (`/api/tiers`), or "" for Unranked. */
 export function rankOf(env, player) {
   const labels = Object.values(player?.regions ?? {}).map((r) => shownTier(r)?.label);
-  const best = labels.reduce((top, label) => (tierIndex(env, label) > tierIndex(env, top) ? label : top), "");
+  const best = labels.reduce(
+    (top, label) => (tierIndex(env, label) > tierIndex(env, top) ? label : top),
+    "",
+  );
   return tierIndex(env, best) >= 0 ? best : "";
 }
 
-const roleFor = (env, rank) => rankRoles(env).find((r) => r.label === rank)?.roleId ?? unrankedRole(env);
+const roleFor = (env, rank) =>
+  rankRoles(env).find((r) => r.label === rank)?.roleId ?? unrankedRole(env);
 
 /** The role changes that give a member with `has` the rank role `want` and none of the others. */
 function changesFor(env, has, want) {
@@ -68,7 +75,10 @@ async function applyChanges(env, discord, userId, { add, remove }) {
   for (const roleId of add) await discord.addRole(guildOf(env), userId, roleId);
 }
 
-const rankUpMessage = (name, rank) => ({ content: `**${escapeMarkdown(name)}** has ranked up to **${rank}** 🏆`, allowed_mentions: NO_PINGS });
+const rankUpMessage = (name, rank) => ({
+  content: `**${escapeMarkdown(name)}** has ranked up to **${rank}** 🏆`,
+  allowed_mentions: NO_PINGS,
+});
 
 /** Members of the server by user id: their role ids. Null when the run's budget can't read them all. */
 async function members(env, discord, budget) {
@@ -111,8 +121,12 @@ async function tiersStale(env, links, cursor, nowMs) {
 /** A full check finished: where the feed was when its tiers were read. */
 function tiersChecked(env, cursor, nowMs) {
   return env.DB.batch([
-    env.DB.prepare("INSERT OR REPLACE INTO bot_state (key, value) VALUES ('ranks_tiers_cursor', ?)").bind(cursor ?? ""),
-    env.DB.prepare("INSERT OR REPLACE INTO bot_state (key, value) VALUES ('ranks_tiers_at', ?)").bind(String(nowMs)),
+    env.DB.prepare(
+      "INSERT OR REPLACE INTO bot_state (key, value) VALUES ('ranks_tiers_cursor', ?)",
+    ).bind(cursor ?? ""),
+    env.DB.prepare(
+      "INSERT OR REPLACE INTO bot_state (key, value) VALUES ('ranks_tiers_at', ?)",
+    ).bind(String(nowMs)),
   ]);
 }
 
@@ -129,20 +143,30 @@ export async function runRanks(env, discord, site, budget, nowMs = Date.now()) {
   const cursor = await getState(env, "match_feed_cursor");
   const fresh = await tiersStale(env, links, cursor, nowMs);
   const roles = await members(env, discord, budget);
-  if (!roles || budget() < 2 + (fresh ? Math.ceil(links.length / 200) : 0)) return setPending(env, true);
+  if (!roles || budget() < 2 + (fresh ? Math.ceil(links.length / 200) : 0))
+    return setPending(env, true);
   // Nothing rated since the last read: each link's rank is the one it was given then. The members
   // are still read, for roles changed by hand and members who came back.
-  const tiers = fresh ? await tiersOf(site, links.map((l) => l.player_id)) : null;
+  const tiers = fresh
+    ? await tiersOf(
+        site,
+        links.map((l) => l.player_id),
+      )
+    : null;
 
   const titles = [];
   const updates = [];
   let done = true;
   for (const link of links) {
-    const player = tiers ? tiers.get(link.player_id) : { playerId: link.player_id, name: link.name };
+    const player = tiers
+      ? tiers.get(link.player_id)
+      : { playerId: link.player_id, name: link.name };
     const has = roles.get(link.user_id);
     // Gone from the site (an admin deleted the player): left as it is until relinked.
     if (!player) continue;
-    for (const t of titleRoles(env)) if (has?.includes(t.roleId)) titles.push({ playerId: player.playerId, region: t.region, title: t.title });
+    for (const t of titleRoles(env))
+      if (has?.includes(t.roleId))
+        titles.push({ playerId: player.playerId, region: t.region, title: t.title });
     // Not in the server now: their role is put right when they're back.
     if (!has) continue;
     const rank = tiers ? rankOf(env, player) : link.rank;
@@ -171,8 +195,19 @@ export async function runRanks(env, discord, site, budget, nowMs = Date.now()) {
       });
     }
     const peakRank = higher ? rank : peak;
-    if (rank !== link.rank || name !== link.name || player.playerId !== link.player_id || peakRank !== link.peak_rank) {
-      updates.push({ user_id: link.user_id, player_id: player.playerId, name, rank, peak_rank: peakRank });
+    if (
+      rank !== link.rank ||
+      name !== link.name ||
+      player.playerId !== link.player_id ||
+      peakRank !== link.peak_rank
+    ) {
+      updates.push({
+        user_id: link.user_id,
+        player_id: player.playerId,
+        name,
+        rank,
+        peak_rank: peakRank,
+      });
     }
   }
   if (updates.length) {
@@ -191,13 +226,17 @@ export async function runRanks(env, discord, site, budget, nowMs = Date.now()) {
 
 function setPending(env, pending) {
   return pending
-    ? env.DB.prepare("INSERT OR REPLACE INTO bot_state (key, value) VALUES ('ranks_pending', '1')").run()
+    ? env.DB.prepare(
+        "INSERT OR REPLACE INTO bot_state (key, value) VALUES ('ranks_pending', '1')",
+      ).run()
     : env.DB.prepare("DELETE FROM bot_state WHERE key = 'ranks_pending'").run();
 }
 
 /** Whether the last rank check didn't finish, so this minute's run should go on with it. */
 export async function ranksPending(env) {
-  return Boolean(await env.DB.prepare("SELECT 1 FROM bot_state WHERE key = 'ranks_pending'").first());
+  return Boolean(
+    await env.DB.prepare("SELECT 1 FROM bot_state WHERE key = 'ranks_pending'").first(),
+  );
 }
 
 async function saveTitles(env, titles) {
@@ -212,7 +251,9 @@ async function saveTitles(env, titles) {
 
 /** `GET /titles`, for the site: `{ titles: [{ playerId, region, title }] }`. */
 export async function listTitles(env) {
-  const { results } = await env.DB.prepare("SELECT player_id AS playerId, region, title FROM titles ORDER BY region, title, player_id").all();
+  const { results } = await env.DB.prepare(
+    "SELECT player_id AS playerId, region, title FROM titles ORDER BY region, title, player_id",
+  ).all();
   return { titles: results };
 }
 
@@ -244,10 +285,15 @@ const CANT_CHANGE_ROLES =
  */
 export async function link(env, discord, site, { userId, has, playerId }, nowMs = Date.now()) {
   if (!ranksOn(env)) return "Rank roles aren't set up: `RANK_ROLES` in wrangler.toml is empty.";
-  if (!playerId) return "I couldn't find that player on genjiball.us. Pick them from the list as you type.";
+  if (!playerId)
+    return "I couldn't find that player on genjiball.us. Pick them from the list as you type.";
   const player = (await site.tiers([playerId]))?.players?.[0];
   if (!player) return "That player isn't on genjiball.us.";
-  const taken = await env.DB.prepare("SELECT user_id FROM links WHERE player_id = ? AND user_id != ?").bind(player.playerId, userId).first();
+  const taken = await env.DB.prepare(
+    "SELECT user_id FROM links WHERE player_id = ? AND user_id != ?",
+  )
+    .bind(player.playerId, userId)
+    .first();
   const name = `**${escapeMarkdown(player.name ?? `#${player.playerId}`)}**`;
   if (taken) return `${name} is already linked to <@${taken.user_id}>. \`/gr unlink\` them first.`;
   const rank = rankOf(env, player);
@@ -258,7 +304,9 @@ export async function link(env, discord, site, { userId, has, playerId }, nowMs 
     return CANT_CHANGE_ROLES;
   }
   // Their rank now counts as reached: it's never posted as a rank-up.
-  await env.DB.prepare("INSERT OR REPLACE INTO links (user_id, player_id, name, rank, peak_rank, linked_at) VALUES (?, ?, ?, ?, ?, ?)")
+  await env.DB.prepare(
+    "INSERT OR REPLACE INTO links (user_id, player_id, name, rank, peak_rank, linked_at) VALUES (?, ?, ?, ?, ?, ?)",
+  )
     .bind(userId, player.playerId, player.name ?? "", rank, rank, nowMs)
     .run();
   return `Linked <@${userId}> to ${name} (${site.playerUrl(player.playerId, Object.keys(player.regions)[0] ?? DEFAULT_REGION)}). Rank role: **${rank || "Unranked"}**.`;
@@ -266,7 +314,9 @@ export async function link(env, discord, site, { userId, has, playerId }, nowMs 
 
 /** /gr unlink: takes the link and the rank role away, back to Unranked. */
 export async function unlink(env, discord, { userId, has }) {
-  const row = await env.DB.prepare("SELECT player_id FROM links WHERE user_id = ?").bind(userId).first();
+  const row = await env.DB.prepare("SELECT player_id FROM links WHERE user_id = ?")
+    .bind(userId)
+    .first();
   if (!row) return `<@${userId}> isn't linked.`;
   try {
     await applyChanges(env, discord, userId, changesFor(env, has, unrankedRole(env)));

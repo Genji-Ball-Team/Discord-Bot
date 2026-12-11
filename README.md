@@ -6,14 +6,14 @@ The Discord bot for the Genji Ball Ranked server. It runs on Cloudflare Workers,
 
 Everything is under **`/gr`**.
 
-| Command | Who | What |
-|---|---|---|
-| `/gr stats player [region]` | Everyone | A player's rating, tier, rank, rounds, win %, kills, deflects, peak, streaks and recent form. Names autocomplete. |
-| `/gr leaderboard [region] [page]` | Staff | Posts a one-off leaderboard (20 a page, up to page 5). Each player's rank shows as its rank role, coloured and pinging nobody. Its EU and NA buttons switch that message; "Full leaderboard" opens the site. |
-| `/gr results tourney` | Staff | Posts a finished tourney's picture and link in `TOURNEY_RESULTS_CHANNEL_ID`, as the bot does when one is marked done: for tourneys from before that, or one verified after its picture went up. `tourney` is the number in its genjiball.us link. |
-| `/gr link user player` | Staff | Links a member to their genjiball.us player (names autocomplete) and gives them their **rank role** at once. See [Rank roles](#rank-roles). |
-| `/gr unlink user` | Staff | Removes the link and puts them back on Unranked. |
-| `/gr setup leaderboard [channel]` | Staff | Posts the **live leaderboard** (EU top 20, updated every 5 minutes, EU/NA buttons and a "Full leaderboard" link to genjiball.us). Its buttons open a private copy, so the channel's board stays the same for everyone. |
+| Command                           | Who      | What                                                                                                                                                                                                                                              |
+| --------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/gr stats player [region]`       | Everyone | A player's rating, tier, rank, rounds, win %, kills, deflects, peak, streaks and recent form. Names autocomplete.                                                                                                                                 |
+| `/gr leaderboard [region] [page]` | Staff    | Posts a one-off leaderboard (20 a page, up to page 5). Each player's rank shows as its rank role, coloured and pinging nobody. Its EU and NA buttons switch that message; "Full leaderboard" opens the site.                                      |
+| `/gr results tourney`             | Staff    | Posts a finished tourney's picture and link in `TOURNEY_RESULTS_CHANNEL_ID`, as the bot does when one is marked done: for tourneys from before that, or one verified after its picture went up. `tourney` is the number in its genjiball.us link. |
+| `/gr link user player`            | Staff    | Links a member to their genjiball.us player (names autocomplete) and gives them their **rank role** at once. See [Rank roles](#rank-roles).                                                                                                       |
+| `/gr unlink user`                 | Staff    | Removes the link and puts them back on Unranked.                                                                                                                                                                                                  |
+| `/gr setup leaderboard [channel]` | Staff    | Posts the **live leaderboard** (EU top 20, updated every 5 minutes, EU/NA buttons and a "Full leaderboard" link to genjiball.us). Its buttons open a private copy, so the channel's board stays the same for everyone.                            |
 
 "Staff" means the role in `STAFF_ROLE_ID`, plus server admins. Anyone else gets "Only Staff can use this".
 
@@ -126,23 +126,23 @@ The bot token is a secret on Cloudflare, never in this repo: `npx wrangler secre
 
 Settings are `[vars]` in `wrangler.toml` (each has a comment there). Empty means the feature is off.
 
-| Setting | What |
-|---|---|
-| `DISCORD_APPLICATION_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_GUILD_ID` | The app, and the server `npm run register` puts the commands in |
-| `SITE_URL` | The website the bot reads (genjiball.us) |
-| `SITE_TIMEOUT_SECONDS` | How long a site request may take (1 to 30, 5 if missing; autocomplete waits at most 2) |
-| `STAFF_ROLE_ID` | The Staff role |
-| `TOURNEY_CHANNEL_ID` | Sign-up posts and lists |
-| `RESULTS_CHANNEL_ID` | Tournament match results |
-| `TOURNEY_RESULTS_CHANNEL_ID` | A finished tourney's picture |
-| `RANKUP_CHANNEL_ID` | Rank-up posts |
-| `DUELS_CHANNEL_ID` | Duels |
-| `LOBBY_STATUS_CHANNEL_ID`, `LOBBY_STATUS_REGION` | The lobby status message, and the region it shows (`eu` or `na`, either case; EU if empty, nothing and an error in the log for another value) |
-| `RANK_ROLES`, `UNRANKED_ROLE_ID` | The rank roles, lowest tier first, and the role below the first tier |
-| `GOD_ROLE_IDS`, `DEMIGOD_ROLE_IDS` | The titles, `region=role id` |
-| `LEADERBOARD_TITLE_ROLES` | The role God and Demigod show as on the leaderboards, `title=role id` |
-| `LEADERBOARD_EMOJIS` | Each rank's and title's icon on the leaderboards, `label=custom emoji id` (empty: no icons) |
-| `TOURNEY_REFRESH_MINUTES`, `CONFIRM_MINUTES`, `LEADERBOARD_REFRESH_MINUTES`, `RANK_REFRESH_MINUTES` | Minutes (1 to 60, 5 if missing) |
+| Setting                                                                                             | What                                                                                                                                          |
+| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DISCORD_APPLICATION_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_GUILD_ID`                                  | The app, and the server `npm run register` puts the commands in                                                                               |
+| `SITE_URL`                                                                                          | The website the bot reads (genjiball.us)                                                                                                      |
+| `SITE_TIMEOUT_SECONDS`                                                                              | How long a site request may take (1 to 30, 5 if missing; autocomplete waits at most 2)                                                        |
+| `STAFF_ROLE_ID`                                                                                     | The Staff role                                                                                                                                |
+| `TOURNEY_CHANNEL_ID`                                                                                | Sign-up posts and lists                                                                                                                       |
+| `RESULTS_CHANNEL_ID`                                                                                | Tournament match results                                                                                                                      |
+| `TOURNEY_RESULTS_CHANNEL_ID`                                                                        | A finished tourney's picture                                                                                                                  |
+| `RANKUP_CHANNEL_ID`                                                                                 | Rank-up posts                                                                                                                                 |
+| `DUELS_CHANNEL_ID`                                                                                  | Duels                                                                                                                                         |
+| `LOBBY_STATUS_CHANNEL_ID`, `LOBBY_STATUS_REGION`                                                    | The lobby status message, and the region it shows (`eu` or `na`, either case; EU if empty, nothing and an error in the log for another value) |
+| `RANK_ROLES`, `UNRANKED_ROLE_ID`                                                                    | The rank roles, lowest tier first, and the role below the first tier                                                                          |
+| `GOD_ROLE_IDS`, `DEMIGOD_ROLE_IDS`                                                                  | The titles, `region=role id`                                                                                                                  |
+| `LEADERBOARD_TITLE_ROLES`                                                                           | The role God and Demigod show as on the leaderboards, `title=role id`                                                                         |
+| `LEADERBOARD_EMOJIS`                                                                                | Each rank's and title's icon on the leaderboards, `label=custom emoji id` (empty: no icons)                                                   |
+| `TOURNEY_REFRESH_MINUTES`, `CONFIRM_MINUTES`, `LEADERBOARD_REFRESH_MINUTES`, `RANK_REFRESH_MINUTES` | Minutes (1 to 60, 5 if missing)                                                                                                               |
 
 Secrets: `DISCORD_TOKEN` and `SITE_TOKEN` (optional). Bindings: `DB` (D1) and `BROWSER`.
 

@@ -41,7 +41,8 @@ async function fetchRanks(site, region, from, to) {
 const shownRank = (label, roles) => (roles.get(label) ? `<@&${roles.get(label)}>` : label);
 
 /** A rank's or title's custom emoji (`emojis`: label → emoji id), or "" without one. */
-const iconOf = (label, emojis) => (label && emojis.get(label) ? `<:${label}:${emojis.get(label)}>` : "");
+const iconOf = (label, emojis) =>
+  label && emojis.get(label) ? `<:${label}:${emojis.get(label)}>` : "";
 
 function formatLines(players, titles, roles, emojis) {
   const width = String(Math.max(...players.map((p) => p.rank))).length + 1;
@@ -73,7 +74,16 @@ export async function renderLeaderboard(
 ) {
   const region = regionOf(regionValue);
   if (!region) {
-    return { region, page: 1, message: { content: unknownRegion(regionValue), embeds: [], components: [], allowed_mentions: NO_PINGS } };
+    return {
+      region,
+      page: 1,
+      message: {
+        content: unknownRegion(regionValue),
+        embeds: [],
+        components: [],
+        allowed_mentions: NO_PINGS,
+      },
+    };
   }
   const page = Math.min(MAX_PAGES, Math.max(1, Number(pageValue) || 1));
   const from = (page - 1) * PAGE_SIZE + 1;
@@ -83,15 +93,22 @@ export async function renderLeaderboard(
   const titles = new Map(titled.map((t) => [t.id, t.title]));
   const players = await fetchRanks(site, region, from, to);
   const info = regionInfo(region);
-  const lines = players.length ? formatLines(players, titles, roles, emojis) : [page === 1 ? "Nobody is ranked here yet." : "No players on this page yet."];
+  const lines = players.length
+    ? formatLines(players, titles, roles, emojis)
+    : [page === 1 ? "Nobody is ranked here yet." : "No players on this page yet."];
   const description = lines.join("\n");
   const embed = {
-    title: page === 1 ? `🏆 ${info.label} Leaderboard — Top ${to} by Elo` : `🏆 ${info.label} Leaderboard — #${from}–${to} by Elo`,
+    title:
+      page === 1
+        ? `🏆 ${info.label} Leaderboard — Top ${to} by Elo`
+        : `🏆 ${info.label} Leaderboard — #${from}–${to} by Elo`,
     url: site.leaderboardUrl(region),
     description,
     color: EMBED_COLOR,
     footer: {
-      text: live ? `Live · updates every ${refreshMinutes} min · the buttons show you your own copy · Updated` : `Page ${page}/${MAX_PAGES} · Updated`,
+      text: live
+        ? `Live · updates every ${refreshMinutes} min · the buttons show you your own copy · Updated`
+        : `Page ${page}/${MAX_PAGES} · Updated`,
     },
     timestamp: new Date().toISOString(),
   };
@@ -100,7 +117,9 @@ export async function renderLeaderboard(
     {
       type: 1,
       components: [
-        ...Object.values(REGIONS).map((r) => button(r.label, `lb:r:${r.id}:1`, region === r.id ? 1 : 2, region === r.id)),
+        ...Object.values(REGIONS).map((r) =>
+          button(r.label, `lb:r:${r.id}:1`, region === r.id ? 1 : 2, region === r.id),
+        ),
         { type: 2, style: 5, label: "Full leaderboard", url: site.leaderboardUrl(region) },
       ],
     },

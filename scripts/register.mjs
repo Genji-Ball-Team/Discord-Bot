@@ -26,7 +26,9 @@ if (!token) {
   rl.close();
 }
 if (!token || !appId || !guildId) {
-  console.error("Missing the bot token, DISCORD_APPLICATION_ID or DISCORD_GUILD_ID (in wrangler.toml).");
+  console.error(
+    "Missing the bot token, DISCORD_APPLICATION_ID or DISCORD_GUILD_ID (in wrangler.toml).",
+  );
   process.exit(1);
 }
 
@@ -46,4 +48,6 @@ async function put(path, body) {
 
 const registered = await put(`/applications/${appId}/guilds/${guildId}/commands`, commands);
 await put(`/applications/${appId}/commands`, []);
-console.log(`Done: /${registered.map((c) => c.name).join(", /")} is in your server (old global commands removed).`);
+console.log(
+  `Done: /${registered.map((c) => c.name).join(", /")} is in your server (old global commands removed).`,
+);

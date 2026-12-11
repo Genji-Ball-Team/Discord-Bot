@@ -29,7 +29,10 @@ function ratingText(p) {
 export function resultsPost(site, match) {
   const info = regionInfo(match.region);
   const players = [...(match.players ?? [])].sort(
-    (a, b) => (a.place ?? 99) - (b.place ?? 99) || (b.roundWins ?? 0) - (a.roundWins ?? 0) || (b.kills ?? 0) - (a.kills ?? 0),
+    (a, b) =>
+      (a.place ?? 99) - (b.place ?? 99) ||
+      (b.roundWins ?? 0) - (a.roundWins ?? 0) ||
+      (b.kills ?? 0) - (a.kills ?? 0),
   );
   const lines = players.map((p) => {
     const wins = p.roundWins ?? p.wins ?? 0;
@@ -37,22 +40,33 @@ export function resultsPost(site, match) {
     return `\`${p.place ?? "–"}.\` **${escapeMarkdown(p.name)}** — ${wins} ${wins === 1 ? "win" : "wins"} · ${kills} ${kills === 1 ? "kill" : "kills"} · ${ratingText(p)}`;
   });
   const rounds = (match.rounds ?? []).filter((r) => r.result === "WIN").length;
-  const title = match.tourney ? `${match.tourney.name} · ${match.tourney.lobby}` : "Tournament match";
+  const title = match.tourney
+    ? `${match.tourney.name} · ${match.tourney.lobby}`
+    : "Tournament match";
   return {
     embeds: [
       {
         title: title.slice(0, 256),
         url: `${site.base}/match?id=${match.id}`,
-        description: [`${info.label} · ${rounds} rounds · ${discordTime(Date.parse(match.playedAt), "D")}`, "", ...lines].join("\n").slice(0, 4096),
+        description: [
+          `${info.label} · ${rounds} rounds · ${discordTime(Date.parse(match.playedAt), "D")}`,
+          "",
+          ...lines,
+        ]
+          .join("\n")
+          .slice(0, 4096),
         color: EMBED_COLOR,
-        footer: { text: `Tournament match: counts 3×, nobody moves more than ±200 · Match #${match.id} on genjiball.us` },
+        footer: {
+          text: `Tournament match: counts 3×, nobody moves more than ±200 · Match #${match.id} on genjiball.us`,
+        },
       },
     ],
     allowed_mentions: NO_PINGS,
   };
 }
 
-const isRated = (m) => (m.players ?? []).some((p) => p.ratingAfter !== null && p.ratingAfter !== undefined);
+const isRated = (m) =>
+  (m.players ?? []).some((p) => p.ratingAfter !== null && p.ratingAfter !== undefined);
 
 async function removePost(env, discord, post) {
   await discord.deleteMessage(post.channel_id, post.message_id).catch((e) => {
@@ -63,7 +77,9 @@ async function removePost(env, discord, post) {
 
 /** One match from the feed: post, edit or delete its results. */
 async function handleMatch(env, discord, site, channelId, item) {
-  const post = await env.DB.prepare("SELECT * FROM result_posts WHERE match_id = ?").bind(item.id).first();
+  const post = await env.DB.prepare("SELECT * FROM result_posts WHERE match_id = ?")
+    .bind(item.id)
+    .first();
   const gone = item.removed || item.void || !item.tournament;
   if (gone) {
     if (post) await removePost(env, discord, post);
@@ -82,7 +98,9 @@ async function handleMatch(env, discord, site, channelId, item) {
   if (post) {
     try {
       await discord.editMessage(post.channel_id, post.message_id, message);
-      await env.DB.prepare("UPDATE result_posts SET shown = ? WHERE match_id = ?").bind(shown, item.id).run();
+      await env.DB.prepare("UPDATE result_posts SET shown = ? WHERE match_id = ?")
+        .bind(shown, item.id)
+        .run();
     } catch (e) {
       // Someone deleted the post: leave it deleted.
       if (!lostAccess(e)) throw e;
@@ -95,7 +113,9 @@ async function handleMatch(env, discord, site, channelId, item) {
     return null;
   });
   if (!sent) return;
-  await env.DB.prepare("INSERT OR REPLACE INTO result_posts (match_id, channel_id, message_id, shown) VALUES (?, ?, ?, ?)")
+  await env.DB.prepare(
+    "INSERT OR REPLACE INTO result_posts (match_id, channel_id, message_id, shown) VALUES (?, ?, ?, ?)",
+  )
     .bind(item.id, channelId, sent.id, shown)
     .run();
 }
@@ -109,7 +129,8 @@ const SKIP_AFTER_TRIES = 3;
  * being down for a while mustn't lose results. Anything else (Discord refusing the post, a match the
  * bot can't read) would fail the same way every time.
  */
-const transient = (e) => typeof e?.status === "number" && (e.status === 0 || e.status === 429 || e.status >= 500);
+const transient = (e) =>
+  typeof e?.status === "number" && (e.status === 0 || e.status === 429 || e.status >= 500);
 
 /**
  * Follows the match feed from where it left off. The first run only takes the current cursor, so

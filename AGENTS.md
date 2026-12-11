@@ -4,13 +4,13 @@ The Discord bot for the Genji Ball Ranked server: one Cloudflare Worker (plain J
 
 ## Commands
 
-| Command | Use |
-|---|---|
-| `npm ci` | Install |
-| `npm test` | The tests (`node --test`, Node 22.5 or newer). What CI runs. **It must pass before a change is done.** |
-| `npm run register` | Send `scripts/commands.js` to Discord. Needed after changing a command's name or options |
-| `npm run deploy` | Apply the new migrations to the live database, then deploy the Worker |
-| `npm run db:migrate:local` / `db:migrate:remote` | Apply the migrations to the local / live database only |
+| Command                                          | Use                                                                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `npm ci`                                         | Install                                                                                                |
+| `npm test`                                       | The tests (`node --test`, Node 22.5 or newer). What CI runs. **It must pass before a change is done.** |
+| `npm run register`                               | Send `scripts/commands.js` to Discord. Needed after changing a command's name or options               |
+| `npm run deploy`                                 | Apply the new migrations to the live database, then deploy the Worker                                  |
+| `npm run db:migrate:local` / `db:migrate:remote` | Apply the migrations to the local / live database only                                                 |
 
 The tests use an in-memory D1 (`node:sqlite`) and fake Discord and site APIs behind `fetch` (`test/helpers.js`). They can't open Discord: a PR says what was tried with the real bot.
 
@@ -59,13 +59,13 @@ Deploy only to the Genji Ball Cloudflare account, the one genjiball.us is on (pi
 
 The bot is one of five repos in the Genji-Ball-Team org, cloned side by side in the same parent folder:
 
-| Repo | What it is |
-|---|---|
-| `GenjiBall-CE` | The game (OverPy Workshop mode). Ranked logging is on its `v1.3.3R` branch |
-| `genjiball-ranked` | Cloudflare Worker: upload API, log parser, ratings, website at genjiball.us. The API this bot reads |
-| `genjiball-host-tool` | Tauri app: watches the host's Workshop log folder and uploads matches |
-| `Discord-Bot` (this one) | The Discord bot |
-| `genjiball-ui` | The UI library `@genji-ball-team/ui`: tokens, icons and web components for the site and host tool |
+| Repo                     | What it is                                                                                          |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
+| `GenjiBall-CE`           | The game (OverPy Workshop mode). Ranked logging is on its `v1.3.3R` branch                          |
+| `genjiball-ranked`       | Cloudflare Worker: upload API, log parser, ratings, website at genjiball.us. The API this bot reads |
+| `genjiball-host-tool`    | Tauri app: watches the host's Workshop log folder and uploads matches                               |
+| `Discord-Bot` (this one) | The Discord bot                                                                                     |
+| `genjiball-ui`           | The UI library `@genji-ball-team/ui`: tokens, icons and web components for the site and host tool   |
 
 - A feature the API doesn't have yet is an issue (and PR) in genjiball-ranked first, linked from here (`Genji-Ball-Team/genjiball-ranked#12`). Posting to Discord is this bot's job: the ranked server only offers the API it reads.
 - Each repo has its own `AGENTS.md`; follow it when working there.

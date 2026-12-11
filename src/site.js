@@ -19,18 +19,28 @@ export const DEFAULT_REGION = Object.keys(REGIONS)[0];
  * missing, and null for one the bot doesn't know. Never another region in its place.
  */
 export function regionOf(value) {
-  const region = String(value ?? "").trim().toLowerCase();
+  const region = String(value ?? "")
+    .trim()
+    .toLowerCase();
   if (!region) return DEFAULT_REGION;
   return Object.hasOwn(REGIONS, region) ? region : null;
 }
 
 /** The answer to a region option the bot doesn't know. */
 export const unknownRegion = (value) =>
-  `I don't know the region **${escapeMarkdown(String(value).slice(0, 20))}**. Pick ${Object.values(REGIONS).map((r) => r.label).join(" or ")}.`;
+  `I don't know the region **${escapeMarkdown(String(value).slice(0, 20))}**. Pick ${Object.values(
+    REGIONS,
+  )
+    .map((r) => r.label)
+    .join(" or ")}.`;
 
 /** The region's label and flag. One the bot doesn't know (new on the site) shows as its code, not as EU. */
 export const regionInfo = (region) =>
-  REGIONS[region] ?? { id: String(region ?? ""), label: String(region ?? "").toUpperCase() || "?", flag: "🌍" };
+  REGIONS[region] ?? {
+    id: String(region ?? ""),
+    label: String(region ?? "").toUpperCase() || "?",
+    flag: "🌍",
+  };
 
 class SiteError extends Error {
   constructor(status, message) {
@@ -67,7 +77,10 @@ async function keep(url, data) {
   if (memory.size >= MEMORY_ENTRIES) memory.delete(memory.keys().next().value);
   memory.set(url, { data, until: Date.now() + CACHE_SECONDS * 1000 });
   try {
-    const headers = { "Content-Type": "application/json", "Cache-Control": `max-age=${CACHE_SECONDS}` };
+    const headers = {
+      "Content-Type": "application/json",
+      "Cache-Control": `max-age=${CACHE_SECONDS}`,
+    };
     await globalThis.caches?.default?.put(url, new Response(JSON.stringify(data), { headers }));
   } catch {
     // Only the isolate's copy, then.
@@ -75,7 +88,8 @@ async function keep(url, data) {
 }
 
 /** SITE_TIMEOUT_SECONDS: how long a site request may take before it counts as the site failing. */
-export const siteTimeoutMs = (env) => Math.min(30, Math.max(1, Number(env.SITE_TIMEOUT_SECONDS) || 5)) * 1000;
+export const siteTimeoutMs = (env) =>
+  Math.min(30, Math.max(1, Number(env.SITE_TIMEOUT_SECONDS) || 5)) * 1000;
 
 /** Autocomplete has to answer Discord within 3 seconds, the site's answer included. */
 export const AUTOCOMPLETE_TIMEOUT_MS = 2000;
@@ -95,7 +109,8 @@ export class Site {
     try {
       return await fetch(url, { ...init, signal: AbortSignal.timeout(this.timeoutMs) });
     } catch (e) {
-      if (e?.name === "TimeoutError") throw new SiteError(0, `The site didn't answer ${what} within ${this.timeoutMs / 1000} s`);
+      if (e?.name === "TimeoutError")
+        throw new SiteError(0, `The site didn't answer ${what} within ${this.timeoutMs / 1000} s`);
       // No connection: the site didn't answer, like a timeout.
       throw new SiteError(0, `The site didn't answer ${what}: ${e?.message ?? e}`);
     }
@@ -109,10 +124,17 @@ export class Site {
     const headers = { Accept: "application/json", Authorization: `Bearer ${this.token}` };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const init = { method, headers, body: body === undefined ? undefined : JSON.stringify(body) };
-    const res = await this.request(this.base + "/api/bot" + path, init, `for ${method} /api/bot${path}`);
+    const res = await this.request(
+      this.base + "/api/bot" + path,
+      init,
+      `for ${method} /api/bot${path}`,
+    );
     const data = await res.json().catch(() => null);
     if (res.ok || res.status === 404 || res.status === 409) return { ...data, status: res.status };
-    throw new SiteError(res.status, `The site answered ${res.status} for ${method} /api/bot${path}`);
+    throw new SiteError(
+      res.status,
+      `The site answered ${res.status} for ${method} /api/bot${path}`,
+    );
   }
 
   /** The tourney's sign-ups, with their Discord users: `{ signups, entries }`. */
@@ -132,14 +154,16 @@ export class Site {
   /** `cache`: the answer may be up to a minute old (players and the leaderboard, not tourneys or the feed). */
   async get(path, params = {}, { cache = false } = {}) {
     const url = new URL(this.base + path);
-    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
+    for (const [k, v] of Object.entries(params))
+      if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
     const key = url.toString();
     if (cache) {
       const hit = await cached(key);
       if (hit) return hit.data;
     }
     const res = await this.request(url, { headers: { Accept: "application/json" } }, `for ${path}`);
-    if (res.status !== 404 && !res.ok) throw new SiteError(res.status, `The site answered ${res.status} for ${path}`);
+    if (res.status !== 404 && !res.ok)
+      throw new SiteError(res.status, `The site answered ${res.status} for ${path}`);
     const data = res.status === 404 ? null : await res.json();
     if (cache) await keep(key, data);
     return data;

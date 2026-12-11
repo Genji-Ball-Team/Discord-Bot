@@ -23,7 +23,10 @@ function change(side) {
 export function duelLine(region, duel) {
   const won = change(duel.winner);
   const lost = change(duel.loser);
-  const rating = duel.rated === false || won === null || lost === null ? "not rated" : `**${signed(won)}** / **${signed(lost)}**`;
+  const rating =
+    duel.rated === false || won === null || lost === null
+      ? "not rated"
+      : `**${signed(won)}** / **${signed(lost)}**`;
   return `⚔️ ${regionInfo(region).label} · **${escapeMarkdown(duel.winner.name)}** beat **${escapeMarkdown(duel.loser.name)}** ${duel.winnerScore}–${duel.loserScore} · ${rating}`;
 }
 
@@ -43,11 +46,18 @@ const message = (lines) => ({ content: lines.join("\n"), allowed_mentions: NO_PI
 /** Takes voided duels' lines out of their messages; a message left empty is deleted. */
 async function removeVoided(env, discord, voided) {
   const messages = new Set(voided.map((p) => p.message_id));
-  for (const post of voided) await env.DB.prepare("DELETE FROM duel_posts WHERE duel_id = ?").bind(post.duel_id).run();
+  for (const post of voided)
+    await env.DB.prepare("DELETE FROM duel_posts WHERE duel_id = ?").bind(post.duel_id).run();
   for (const messageId of messages) {
     const channelId = voided.find((p) => p.message_id === messageId).channel_id;
-    const { results: left } = await env.DB.prepare("SELECT line FROM duel_posts WHERE message_id = ? ORDER BY duel_id").bind(messageId).all();
-    const done = left.length ? discord.editMessage(channelId, messageId, message(left.map((p) => p.line))) : discord.deleteMessage(channelId, messageId);
+    const { results: left } = await env.DB.prepare(
+      "SELECT line FROM duel_posts WHERE message_id = ? ORDER BY duel_id",
+    )
+      .bind(messageId)
+      .all();
+    const done = left.length
+      ? discord.editMessage(channelId, messageId, message(left.map((p) => p.line)))
+      : discord.deleteMessage(channelId, messageId);
     // Someone deleted it already: nothing to do.
     await done.catch((e) => {
       if (!lostAccess(e)) throw e;
@@ -72,11 +82,18 @@ async function regionDuels(env, discord, site, channelId, region) {
   // Voided: posted, in the range this page covers, and no longer listed.
   const listed = new Set(duels.map((d) => d.id));
   const oldest = data.hasMore ? Math.min(...duels.map((d) => d.id)) : 0;
-  const { results: posted } = await env.DB.prepare("SELECT * FROM duel_posts WHERE region = ? AND duel_id >= ?").bind(region, oldest).all();
+  const { results: posted } = await env.DB.prepare(
+    "SELECT * FROM duel_posts WHERE region = ? AND duel_id >= ?",
+  )
+    .bind(region, oldest)
+    .all();
   const voided = posted.filter((p) => !listed.has(p.duel_id) && p.duel_id <= Number(cursor));
   if (voided.length) await removeVoided(env, discord, voided);
   // Older than the page: they can't be checked any more, so they're let go.
-  if (data.hasMore) await env.DB.prepare("DELETE FROM duel_posts WHERE region = ? AND duel_id < ?").bind(region, oldest).run();
+  if (data.hasMore)
+    await env.DB.prepare("DELETE FROM duel_posts WHERE region = ? AND duel_id < ?")
+      .bind(region, oldest)
+      .run();
 
   const fresh = duels.filter((d) => d.id > Number(cursor)).sort((a, b) => a.id - b.id);
   for (const group of chunks(fresh.map((d) => duelLine(region, d)))) {
@@ -88,7 +105,11 @@ async function regionDuels(env, discord, site, channelId, region) {
     if (!sent) break;
     const ids = fresh.splice(0, group.length).map((d) => d.id);
     await env.DB.batch(
-      ids.map((id, i) => env.DB.prepare("INSERT OR REPLACE INTO duel_posts (duel_id, region, channel_id, message_id, line) VALUES (?, ?, ?, ?, ?)").bind(id, region, channelId, sent.id, group[i])),
+      ids.map((id, i) =>
+        env.DB.prepare(
+          "INSERT OR REPLACE INTO duel_posts (duel_id, region, channel_id, message_id, line) VALUES (?, ?, ?, ?, ?)",
+        ).bind(id, region, channelId, sent.id, group[i]),
+      ),
     );
     await setState(env, key, ids.at(-1));
   }

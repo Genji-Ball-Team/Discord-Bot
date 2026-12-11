@@ -7,10 +7,14 @@ import { ENV, fakeD1, installFetch } from "./helpers.js";
 const CHANNEL = "ranked-results";
 const env = () => ({ ...ENV, DB: fakeD1(), DUELS_CHANNEL_ID: CHANNEL });
 // 10:02 UTC: the results and duels beat.
-const cron = (e, minute = 2) => worker.scheduled({ scheduledTime: Date.UTC(2026, 10, 5, 10, minute) }, e);
-const posts = (calls) => calls.filter((c) => c.method === "POST" && c.path === `/channels/${CHANNEL}/messages`);
-const edits = (calls) => calls.filter((c) => c.method === "PATCH" && c.path.startsWith(`/channels/${CHANNEL}/messages/`));
-const deletes = (calls) => calls.filter((c) => c.method === "DELETE" && c.path.startsWith(`/channels/${CHANNEL}/messages/`));
+const cron = (e, minute = 2) =>
+  worker.scheduled({ scheduledTime: Date.UTC(2026, 10, 5, 10, minute) }, e);
+const posts = (calls) =>
+  calls.filter((c) => c.method === "POST" && c.path === `/channels/${CHANNEL}/messages`);
+const edits = (calls) =>
+  calls.filter((c) => c.method === "PATCH" && c.path.startsWith(`/channels/${CHANNEL}/messages/`));
+const deletes = (calls) =>
+  calls.filter((c) => c.method === "DELETE" && c.path.startsWith(`/channels/${CHANNEL}/messages/`));
 
 const side = (id, name, before, after) => ({ id, name, ratingBefore: before, ratingAfter: after });
 const duel = (id, winner, loser, loserScore = 8, rated = true) => ({
@@ -24,8 +28,14 @@ const duel = (id, winner, loser, loserScore = 8, rated = true) => ({
 });
 
 test("duels: a line with the region, both names, the score and both changes", () => {
-  assert.equal(duelLine("eu", duel(1, "MrMarlow", "Lipton")), "⚔️ EU · **MrMarlow** beat **Lipton** 15–8 · **+11** / **−11**");
-  assert.equal(duelLine("na", duel(1, "*Star*", "Lipton", 3, false)), "⚔️ NA · **\\*Star\\*** beat **Lipton** 15–3 · not rated");
+  assert.equal(
+    duelLine("eu", duel(1, "MrMarlow", "Lipton")),
+    "⚔️ EU · **MrMarlow** beat **Lipton** 15–8 · **+11** / **−11**",
+  );
+  assert.equal(
+    duelLine("na", duel(1, "*Star*", "Lipton", 3, false)),
+    "⚔️ NA · **\\*Star\\*** beat **Lipton** 15–3 · not rated",
+  );
 });
 
 test("duels: the first run posts nothing, then new duels go in one message per region, oldest first", async () => {
@@ -90,7 +100,9 @@ test("duels: many at once are split under Discord's 2000 characters", async () =
   const duels = { eu: [], na: [] };
   const calls = installFetch({ duels });
   await cron(e);
-  duels.eu = Array.from({ length: 30 }, (_, i) => duel(i + 1, `LongPlayerName${i}`.padEnd(32, "x"), `OtherLongName${i}`.padEnd(32, "y")));
+  duels.eu = Array.from({ length: 30 }, (_, i) =>
+    duel(i + 1, `LongPlayerName${i}`.padEnd(32, "x"), `OtherLongName${i}`.padEnd(32, "y")),
+  );
   await cron(e);
   assert.ok(posts(calls).length > 1);
   for (const p of posts(calls)) assert.ok(p.body.content.length <= 2000);

@@ -29,7 +29,8 @@ const tourneyResultsChannel = (env) => setting(env, "TOURNEY_RESULTS_CHANNEL_ID"
 /** How long after the start the bot still looks for the standings on the site. */
 const RESULTS_WINDOW_SECONDS = 3 * 24 * 3600;
 
-const getTournament = (env, id) => env.DB.prepare("SELECT * FROM tournaments WHERE id = ?").bind(id).first();
+const getTournament = (env, id) =>
+  env.DB.prepare("SELECT * FROM tournaments WHERE id = ?").bind(id).first();
 
 const userOf = (interaction) => interaction.member?.user ?? interaction.user;
 const displayName = (interaction) => {
@@ -48,14 +49,26 @@ function signupPost(env, t, counts) {
   const cancelled = t.phase === "cancelled";
   let description = `Register below. You'll get a DM to confirm ${confirmMinutes(env)} minutes before the start.`;
   if (cancelled) description = "❌ **This tournament was cancelled.**";
-  else if (confirming) description = "Confirming now: press **Confirm** in your DM to play. Just arrived? **Register** confirms you at once.";
+  else if (confirming)
+    description =
+      "Confirming now: press **Confirm** in your DM to play. Just arrived? **Register** confirms you at once.";
 
   const fields = [
-    { name: "🕘 Starts", value: `${discordTime(start, "f")}\n${discordTime(start, "R")}`, inline: true },
+    {
+      name: "🕘 Starts",
+      value: `${discordTime(start, "f")}\n${discordTime(start, "R")}`,
+      inline: true,
+    },
     { name: "🌍 Region", value: `${info.flag} ${info.label}`, inline: true },
   ];
-  if (confirming) fields.push({ name: "✅ Confirmed", value: `**${counts.confirmed}** of ${counts.registered}`, inline: true });
-  else if (!cancelled) fields.push({ name: "👥 Signed up", value: `**${counts.registered}**`, inline: true });
+  if (confirming)
+    fields.push({
+      name: "✅ Confirmed",
+      value: `**${counts.confirmed}** of ${counts.registered}`,
+      inline: true,
+    });
+  else if (!cancelled)
+    fields.push({ name: "👥 Signed up", value: `**${counts.registered}**`, inline: true });
 
   const buttons = [
     { type: 2, style: 3, label: "Register", emoji: { name: "✅" }, custom_id: `gr:reg:${t.id}` },
@@ -67,7 +80,11 @@ function signupPost(env, t, counts) {
     content: "",
     embeds: [
       {
-        title: cancelled ? `~~🏆 ${name}~~ · Cancelled` : confirming ? `🏆 ${name} · confirming now` : `🏆 ${name}`,
+        title: cancelled
+          ? `~~🏆 ${name}~~ · Cancelled`
+          : confirming
+            ? `🏆 ${name} · confirming now`
+            : `🏆 ${name}`,
         url: new Site(env).tourneyUrl(t.id),
         description,
         color: cancelled ? 0x808080 : EMBED_COLOR,
@@ -93,7 +110,12 @@ function confirmDm(env, t) {
       `⏰ **Tournament starting in ${confirmMinutes(env)} minutes**\n` +
       `**${escapeMarkdown(t.name)}** (${info.flag} ${info.label}) starts at ${discordTime(t.starts_at * 1000, "t")}. ` +
       "Press **Confirm** to play. If you don't confirm, you aren't playing.",
-    components: [{ type: 1, components: [{ type: 2, style: 3, label: "Confirm", custom_id: `gr:conf:${t.id}` }] }],
+    components: [
+      {
+        type: 1,
+        components: [{ type: 2, style: 3, label: "Confirm", custom_id: `gr:conf:${t.id}` }],
+      },
+    ],
     allowed_mentions: NO_PINGS,
   };
 }
@@ -105,9 +127,15 @@ function confirmDm(env, t) {
 export function listMessages(t, userIds, siteOnly = []) {
   const head = `📋 **${escapeMarkdown(t.name)}** · **${userIds.length} confirmed ${userIds.length === 1 ? "player" : "players"}**`;
   const tail = "Hosts: split the lobbies from this list.";
-  if (!userIds.length && !siteOnly.length) return [`${head}\nNobody confirmed, so this tournament has no players.`];
+  if (!userIds.length && !siteOnly.length)
+    return [`${head}\nNobody confirmed, so this tournament has no players.`];
   const lines = userIds.map((id, i) => `${i + 1}. <@${id}>`);
-  if (siteOnly.length) lines.push("", "Also signed up on the site, not on Discord (they couldn't confirm):", ...siteOnly.map((n) => `- ${escapeMarkdown(n)}`));
+  if (siteOnly.length)
+    lines.push(
+      "",
+      "Also signed up on the site, not on Discord (they couldn't confirm):",
+      ...siteOnly.map((n) => `- ${escapeMarkdown(n)}`),
+    );
   const messages = [];
   let current = head;
   lines.forEach((line) => {
@@ -148,7 +176,10 @@ function standingsField(l, i) {
   }
   // Discord refuses an empty name or value.
   const label = String(l.label ?? "").trim() || `Lobby ${i + 1}`;
-  return { name: `${label}${l.verified ? " · ✅ verified" : ""}`.slice(0, 256), value: value.trim() || "—" };
+  return {
+    name: `${label}${l.verified ? " · ✅ verified" : ""}`.slice(0, 256),
+    value: value.trim() || "—",
+  };
 }
 
 /**
@@ -161,7 +192,8 @@ export function resultsMessage(site, t) {
   const lobbies = (t.lobbies ?? []).filter((l) => !l.void && l.standings?.length);
   if (!lobbies.length) return null;
   const title = `🏁 ${t.name.slice(0, 200)}: standings`;
-  const footer = "Most rounds won first, ties broken by kills. ✅: checked by an admin against the final screenshot.";
+  const footer =
+    "Most rounds won first, ties broken by kills. ✅: checked by an admin against the final screenshot.";
   // Room kept for the description saying what was left out.
   let room = EMBED_MAX - title.length - footer.length - 100;
   const fields = [];
@@ -177,7 +209,9 @@ export function resultsMessage(site, t) {
       {
         title,
         url: site.tourneyUrl(t.id),
-        description: left ? `…and ${left} more ${left === 1 ? "lobby" : "lobbies"}: open the tourney on genjiball.us for all the standings.` : undefined,
+        description: left
+          ? `…and ${left} more ${left === 1 ? "lobby" : "lobbies"}: open the tourney on genjiball.us for all the standings.`
+          : undefined,
         color: EMBED_COLOR,
         fields,
         footer: { text: footer },
@@ -189,7 +223,9 @@ export function resultsMessage(site, t) {
 
 /** What the post counts: the site's sign-ups when they're one list, else the bot's own. */
 async function counts(env, t) {
-  const row = await env.DB.prepare("SELECT COUNT(*) AS registered, COALESCE(SUM(confirmed), 0) AS confirmed FROM entrants WHERE tournament_id = ?")
+  const row = await env.DB.prepare(
+    "SELECT COUNT(*) AS registered, COALESCE(SUM(confirmed), 0) AS confirmed FROM entrants WHERE tournament_id = ?",
+  )
     .bind(t.id)
     .first();
   const site = signsUp(env) ? t.signups : null;
@@ -209,11 +245,16 @@ function setSiteCount(t, count) {
 /** Re-renders the sign-up post. */
 async function refreshPost(env, discord, t) {
   if (t.message_id) {
-    await discord.editMessage(t.channel_id, t.message_id, signupPost(env, t, await counts(env, t))).catch((e) => {
-      if (!lostAccess(e)) throw e;
-    });
+    await discord
+      .editMessage(t.channel_id, t.message_id, signupPost(env, t, await counts(env, t)))
+      .catch((e) => {
+        if (!lostAccess(e)) throw e;
+      });
   }
-  if (signsUp(env)) await env.DB.prepare("UPDATE tournaments SET signups = ? WHERE id = ?").bind(t.signups, t.id).run();
+  if (signsUp(env))
+    await env.DB.prepare("UPDATE tournaments SET signups = ? WHERE id = ?")
+      .bind(t.signups, t.id)
+      .run();
 }
 
 export const tourneyMinutes = (env) => minutes(env.TOURNEY_REFRESH_MINUTES);
@@ -244,7 +285,11 @@ async function syncRegion(env, discord, site, budget, channelId, region, now, no
   if (!data) return;
   const upcoming = data.upcoming ?? [];
   const onSite = new Map([...(data.past ?? []), ...upcoming].map((t) => [t.id, t]));
-  const { results } = await env.DB.prepare("SELECT * FROM tournaments WHERE region = ? AND starts_at > ?").bind(region, now - 30 * 24 * 3600).all();
+  const { results } = await env.DB.prepare(
+    "SELECT * FROM tournaments WHERE region = ? AND starts_at > ?",
+  )
+    .bind(region, now - 30 * 24 * 3600)
+    .all();
   const known = new Map(results.map((r) => [r.id, r]));
 
   for (const st of upcoming) {
@@ -265,8 +310,10 @@ async function syncRegion(env, discord, site, budget, channelId, region, now, no
     }
     if (!st || st.status === "cancelled") await cancelHere(env, discord, t);
     else {
-      if (st.name !== t.name || toUnix(st.startsAt) !== t.starts_at) await moveHere(env, discord, t, st, now);
-      if (t.channel_id !== channelId && budget() >= 3) await moveChannel(env, discord, t, channelId);
+      if (st.name !== t.name || toUnix(st.startsAt) !== t.starts_at)
+        await moveHere(env, discord, t, st, now);
+      if (t.channel_id !== channelId && budget() >= 3)
+        await moveChannel(env, discord, t, channelId);
       if (signsUp(env)) await followSignups(env, discord, site, t, st, budget);
     }
   }
@@ -284,26 +331,50 @@ async function followSignups(env, discord, site, t, st, budget) {
 
 /** A name as the site takes it: no control characters, at most 64 characters. */
 const siteName = (name, fallback = "") =>
-  [...String(name ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim()].slice(0, 64).join("").trim() || fallback;
+  [
+    ...String(name ?? "")
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .trim(),
+  ]
+    .slice(0, 64)
+    .join("")
+    .trim() || fallback;
 
 /**
  * Sends the site the registrations it doesn't have (`on_site` 0): those from before SITE_TOKEN, under
  * the server name they registered with. Returns the site's count, or null.
  */
 async function pushEntrants(env, site, t) {
-  const { results } = await env.DB.prepare("SELECT user_id, name FROM entrants WHERE tournament_id = ? AND on_site = 0 ORDER BY registered_at, user_id LIMIT 50")
+  const { results } = await env.DB.prepare(
+    "SELECT user_id, name FROM entrants WHERE tournament_id = ? AND on_site = 0 ORDER BY registered_at, user_id LIMIT 50",
+  )
     .bind(t.id)
     .all();
   if (!results.length) return null;
-  const answer = await site.signUp(t.id, results.map((r) => ({ discordUserId: r.user_id, name: siteName(r.name, `Discord ${r.user_id}`) })));
+  const answer = await site.signUp(
+    t.id,
+    results.map((r) => ({
+      discordUserId: r.user_id,
+      name: siteName(r.name, `Discord ${r.user_id}`),
+    })),
+  );
   // Closed or gone on the site: the sync and the start deal with that.
   if (!answer.results) return null;
-  const ids = (...statuses) => JSON.stringify(answer.results.filter((r) => statuses.includes(r.status)).map((r) => r.discordUserId));
+  const ids = (...statuses) =>
+    JSON.stringify(
+      answer.results.filter((r) => statuses.includes(r.status)).map((r) => r.discordUserId),
+    );
   const where = "WHERE tournament_id = ? AND user_id IN (SELECT value FROM json_each(?))";
   await env.DB.batch([
-    env.DB.prepare(`UPDATE entrants SET on_site = 1 ${where}`).bind(t.id, ids("created", "linked", "exists")),
+    env.DB.prepare(`UPDATE entrants SET on_site = 1 ${where}`).bind(
+      t.id,
+      ids("created", "linked", "exists"),
+    ),
     // Another Discord user has the name: they stay registered here, off the site's list.
-    env.DB.prepare(`UPDATE entrants SET on_site = 2 ${where}`).bind(t.id, ids("name_taken", "too_many")),
+    env.DB.prepare(`UPDATE entrants SET on_site = 2 ${where}`).bind(
+      t.id,
+      ids("name_taken", "too_many"),
+    ),
     // An admin removed them on the site.
     env.DB.prepare(`DELETE FROM entrants ${where}`).bind(t.id, ids("removed")),
   ]);
@@ -321,8 +392,20 @@ async function moveHere(env, discord, t, st, now) {
   const startsAt = toUnix(st.startsAt);
   // Moved later, out of the confirm minutes: back to sign-ups, and the DMs go out again then.
   const reopen = t.phase === "confirming" && startsAt - now > confirmMinutes(env) * 60;
-  const writes = [env.DB.prepare("UPDATE tournaments SET name = ?, starts_at = ?, phase = ? WHERE id = ?").bind(st.name, startsAt, reopen ? "open" : t.phase, t.id)];
-  if (reopen) writes.push(env.DB.prepare("UPDATE entrants SET dm_status = 'none' WHERE tournament_id = ? AND confirmed = 0").bind(t.id));
+  const writes = [
+    env.DB.prepare("UPDATE tournaments SET name = ?, starts_at = ?, phase = ? WHERE id = ?").bind(
+      st.name,
+      startsAt,
+      reopen ? "open" : t.phase,
+      t.id,
+    ),
+  ];
+  if (reopen)
+    writes.push(
+      env.DB.prepare(
+        "UPDATE entrants SET dm_status = 'none' WHERE tournament_id = ? AND confirmed = 0",
+      ).bind(t.id),
+    );
   await env.DB.batch(writes);
   Object.assign(t, { name: st.name, starts_at: startsAt, phase: reopen ? "open" : t.phase });
   await refreshPost(env, discord, t);
@@ -341,17 +424,30 @@ async function moveChannel(env, discord, t, channelId) {
     console.error(`can't move tourney ${t.id} to ${channelId}`, e);
     return;
   }
-  await env.DB.prepare("UPDATE tournaments SET channel_id = ?, message_id = ? WHERE id = ?").bind(channelId, message.id, t.id).run();
+  await env.DB.prepare("UPDATE tournaments SET channel_id = ?, message_id = ? WHERE id = ?")
+    .bind(channelId, message.id, t.id)
+    .run();
   if (t.message_id) await discord.deleteMessage(t.channel_id, t.message_id).catch(() => null);
   Object.assign(t, { channel_id: channelId, message_id: message.id });
 }
 
 async function postNew(env, discord, channelId, region, st, nowMs) {
   const signups = signsUp(env) ? (st.signups?.count ?? 0) : null;
-  const t = { id: st.id, region, name: st.name, starts_at: toUnix(st.startsAt), channel_id: channelId, phase: "open", signups };
+  const t = {
+    id: st.id,
+    region,
+    name: st.name,
+    starts_at: toUnix(st.startsAt),
+    channel_id: channelId,
+    phase: "open",
+    signups,
+  };
   let message;
   try {
-    message = await discord.sendMessage(channelId, signupPost(env, t, { registered: signups ?? 0, confirmed: 0 }));
+    message = await discord.sendMessage(
+      channelId,
+      signupPost(env, t, { registered: signups ?? 0, confirmed: 0 }),
+    );
   } catch (e) {
     if (!lostAccess(e)) throw e;
     console.error(`can't post tourney ${t.id} in ${channelId}`, e);
@@ -361,7 +457,16 @@ async function postNew(env, discord, channelId, region, st, nowMs) {
     `INSERT OR IGNORE INTO tournaments (id, region, name, starts_at, channel_id, message_id, phase, created_by, created_at, signups)
      VALUES (?, ?, ?, ?, ?, ?, 'open', 'site', ?, ?)`,
   )
-    .bind(t.id, region, t.name, t.starts_at, channelId, message.id, Math.floor(nowMs / 1000), signups)
+    .bind(
+      t.id,
+      region,
+      t.name,
+      t.starts_at,
+      channelId,
+      message.id,
+      Math.floor(nowMs / 1000),
+      signups,
+    )
     .run();
 }
 
@@ -399,7 +504,9 @@ function nameForm(t, interaction) {
 
 /** The in-game name typed in the form. */
 function formName(interaction) {
-  const field = (interaction.data?.components ?? []).flatMap((row) => row.components ?? []).find((c) => c.custom_id === "ign");
+  const field = (interaction.data?.components ?? [])
+    .flatMap((row) => row.components ?? [])
+    .find((c) => c.custom_id === "ign");
   return siteName(field?.value);
 }
 
@@ -412,15 +519,19 @@ function alreadyReply(t, name, row) {
     if (row.dm_status === "failed") {
       return `You're registered for ${name}, but I couldn't DM you the **Confirm** button (your DMs from this server are closed), so you aren't on the list.`;
     }
-    if (row.dm_status === "sent") return `You're registered for ${name}: press **Confirm** in the DM I sent you.`;
+    if (row.dm_status === "sent")
+      return `You're registered for ${name}: press **Confirm** in the DM I sent you.`;
     return `You're registered for ${name}: I'm sending you a DM with a **Confirm** button. Press it to play.`;
   }
-  return row.confirmed ? `You're already confirmed for ${name}.` : `You're already registered for ${name}.`;
+  return row.confirmed
+    ? `You're already confirmed for ${name}.`
+    : `You're already registered for ${name}.`;
 }
 
 /** `as`: the name they're on the site's list with, when it isn't the one they typed. */
 function registeredReply(env, t, name, nowMs, as = "") {
-  if (t.phase === "confirming" && nowMs < t.starts_at * 1000) return `✅ You're registered and confirmed for ${name}${as}. It starts ${discordTime(t.starts_at * 1000, "R")}.`;
+  if (t.phase === "confirming" && nowMs < t.starts_at * 1000)
+    return `✅ You're registered and confirmed for ${name}${as}. It starts ${discordTime(t.starts_at * 1000, "R")}.`;
   return (
     `✅ You're registered for ${name}${as} (${discordTime(t.starts_at * 1000, "F")}).\n` +
     `${confirmMinutes(env)} minutes before it starts I'll DM you a **Confirm** button: press it or you won't be on the list. ` +
@@ -463,23 +574,33 @@ export async function signup(env, site, discord, interaction, action, id, nowMs 
   if (action === "who") answer = await who(env, site, t, name);
   else if (!open) answer = { reply: `Sign-ups for ${name} are closed.` };
   else if (action === "reg") answer = await register(env, interaction, t, name, userId, nowMs);
-  else if (action === "ign") answer = await siteRegister(env, site, t, name, userId, formName(interaction), nowMs);
+  else if (action === "ign")
+    answer = await siteRegister(env, site, t, name, userId, formName(interaction), nowMs);
   else answer = await unregister(env, site, t, name, userId);
   const { changed, ...rest } = answer;
   if (!changed || !open) return rest;
-  return { ...rest, refresh: refreshLater(env, discord, t.id, t.signups !== savedCount ? t.signups : undefined) };
+  return {
+    ...rest,
+    refresh: refreshLater(env, discord, t.id, t.signups !== savedCount ? t.signups : undefined),
+  };
 }
 
 /** Player list: the site's list when it's one list with it, else the bot's own. */
 async function who(env, site, t, name) {
-  const { results } = await env.DB.prepare("SELECT user_id, name, confirmed FROM entrants WHERE tournament_id = ? ORDER BY registered_at, user_id")
+  const { results } = await env.DB.prepare(
+    "SELECT user_id, name, confirmed FROM entrants WHERE tournament_id = ? ORDER BY registered_at, user_id",
+  )
     .bind(t.id)
     .all();
   if (!signsUp(env)) return { reply: whoReply(t, name, results) };
   const answer = await site.signups(t.id);
   if (!answer.entries) return { reply: `I can't find ${name} on the site.` };
   const confirmed = new Set(results.filter((r) => r.confirmed).map((r) => r.user_id));
-  const list = answer.entries.map((e) => ({ name: e.name, confirmed: confirmed.has(e.discordUserId), siteOnly: !e.discordUserId }));
+  const list = answer.entries.map((e) => ({
+    name: e.name,
+    confirmed: confirmed.has(e.discordUserId),
+    siteOnly: !e.discordUserId,
+  }));
   return { reply: whoReply(t, name, list), changed: setSiteCount(t, answer.signups?.count) };
 }
 
@@ -487,7 +608,9 @@ async function who(env, site, t, name) {
 function whoReply(t, name, list) {
   if (!list.length) return `Nobody has signed up for ${name} yet.`;
   const confirming = t.phase === "confirming";
-  let text = confirming ? `**${list.length} signed up · ${list.filter((e) => e.confirmed).length} confirmed**` : `**${list.length} signed up**`;
+  let text = confirming
+    ? `**${list.length} signed up · ${list.filter((e) => e.confirmed).length} confirmed**`
+    : `**${list.length} signed up**`;
   for (const [i, e] of list.entries()) {
     const mark = e.siteOnly ? " · on the site" : confirming && e.confirmed ? " ✅" : "";
     const line = `\n${i + 1}. ${escapeMarkdown(e.name)}${mark}`;
@@ -503,8 +626,14 @@ function whoReply(t, name, list) {
 async function register(env, interaction, t, name, userId, nowMs) {
   if (!signsUp(env)) return addEntrant(env, t, name, userId, displayName(interaction), nowMs);
   // Not on the site's list yet (or it refused their name): the form signs them up there.
-  const row = await env.DB.prepare("SELECT confirmed, dm_status, on_site FROM entrants WHERE tournament_id = ? AND user_id = ?").bind(t.id, userId).first();
-  return row?.on_site === 1 ? { reply: alreadyReply(t, name, row) } : { form: nameForm(t, interaction) };
+  const row = await env.DB.prepare(
+    "SELECT confirmed, dm_status, on_site FROM entrants WHERE tournament_id = ? AND user_id = ?",
+  )
+    .bind(t.id, userId)
+    .first();
+  return row?.on_site === 1
+    ? { reply: alreadyReply(t, name, row) }
+    : { form: nameForm(t, interaction) };
 }
 
 /** The form's sign-up on the site, then here. */
@@ -518,17 +647,29 @@ async function siteRegister(env, site, t, name, userId, ign, nowMs) {
   const typed = `**${escapeMarkdown(ign)}**`;
   switch (result.status) {
     case "removed":
-      return { reply: `An admin took you (or ${typed}) off ${name}'s sign-ups, so you can't register again. Ask the staff.`, changed };
+      return {
+        reply: `An admin took you (or ${typed}) off ${name}'s sign-ups, so you can't register again. Ask the staff.`,
+        changed,
+      };
     case "name_taken":
-      return { reply: `Someone else on Discord signed up for ${name} as ${typed}. Register with your own in-game name.`, changed };
+      return {
+        reply: `Someone else on Discord signed up for ${name} as ${typed}. Register with your own in-game name.`,
+        changed,
+      };
     case "too_many":
       return { reply: `${name} can't take more sign-ups. Ask the staff.`, changed };
     case "conflict":
       return { reply: "The sign-ups changed just now. Press **Register** again.", changed };
   }
   // created, linked (they'd typed the name on the site) or exists.
-  const as = result.signup && result.signup.name !== ign ? ` as **${escapeMarkdown(result.signup.name)}**` : "";
-  const added = await addEntrant(env, t, name, userId, result.signup?.name ?? ign, nowMs, { onSite: true, as });
+  const as =
+    result.signup && result.signup.name !== ign
+      ? ` as **${escapeMarkdown(result.signup.name)}**`
+      : "";
+  const added = await addEntrant(env, t, name, userId, result.signup?.name ?? ign, nowMs, {
+    onSite: true,
+    as,
+  });
   return { ...added, changed: changed || added.changed };
 }
 
@@ -536,7 +677,15 @@ async function siteRegister(env, site, t, name, userId, ign, nowMs) {
  * Registers them here (`onSite`: they're on the site's list). A row the site didn't have yet
  * (registered before SITE_TOKEN, or its name refused) is now on its list, under this name.
  */
-async function addEntrant(env, t, name, userId, entrantName, nowMs, { onSite = false, as = "" } = {}) {
+async function addEntrant(
+  env,
+  t,
+  name,
+  userId,
+  entrantName,
+  nowMs,
+  { onSite = false, as = "" } = {},
+) {
   const confirming = t.phase === "confirming" && nowMs < t.starts_at * 1000;
   const done = await env.DB.prepare(
     `INSERT INTO entrants (tournament_id, user_id, name, registered_at, confirmed, dm_status, on_site) VALUES (?, ?, ?, ?, ?, 'none', ?)
@@ -546,7 +695,11 @@ async function addEntrant(env, t, name, userId, entrantName, nowMs, { onSite = f
     .bind(t.id, userId, entrantName, nowMs, confirming ? 1 : 0, onSite ? 1 : 0)
     .run();
   if (!done.meta.changes) {
-    const row = await env.DB.prepare("SELECT confirmed, dm_status FROM entrants WHERE tournament_id = ? AND user_id = ?").bind(t.id, userId).first();
+    const row = await env.DB.prepare(
+      "SELECT confirmed, dm_status FROM entrants WHERE tournament_id = ? AND user_id = ?",
+    )
+      .bind(t.id, userId)
+      .first();
     return { reply: alreadyReply(t, name, row ?? {}) };
   }
   // The post counts the bot's own sign-ups, or with the site's only who confirmed.
@@ -562,10 +715,13 @@ async function unregister(env, site, t, name, userId) {
     removed = Boolean(answer.removed);
     changed = setSiteCount(t, answer.signups?.count);
   }
-  const gone = await env.DB.prepare("DELETE FROM entrants WHERE tournament_id = ? AND user_id = ?").bind(t.id, userId).run();
+  const gone = await env.DB.prepare("DELETE FROM entrants WHERE tournament_id = ? AND user_id = ?")
+    .bind(t.id, userId)
+    .run();
   // Their row counted on the post: as a sign-up, or towards Confirmed.
   changed ||= gone.meta.changes > 0;
-  if (!removed && !gone.meta.changes) return { reply: `You weren't registered for ${name}.`, changed };
+  if (!removed && !gone.meta.changes)
+    return { reply: `You weren't registered for ${name}.`, changed };
   return { reply: `You're no longer registered for ${name}.`, changed };
 }
 
@@ -576,15 +732,32 @@ async function unregister(env, site, t, name, userId) {
 export async function confirmButton(env, discord, interaction, id, nowMs = Date.now()) {
   const t = await getTournament(env, id);
   const name = t ? `**${escapeMarkdown(t.name)}**` : "this tournament";
-  const done = (content, refresh) => ({ message: { content, components: [], allowed_mentions: NO_PINGS }, refresh });
+  const done = (content, refresh) => ({
+    message: { content, components: [], allowed_mentions: NO_PINGS },
+    refresh,
+  });
   if (!t) return done("I don't know that tournament.");
   if (t.phase === "cancelled") return done(`${name} was cancelled.`);
-  if (t.phase !== "confirming" || nowMs >= t.starts_at * 1000) return done(`Too late: ${name} has started and the list is out.`);
+  if (t.phase !== "confirming" || nowMs >= t.starts_at * 1000)
+    return done(`Too late: ${name} has started and the list is out.`);
   const userId = userOf(interaction)?.id;
-  const row = await env.DB.prepare("SELECT confirmed FROM entrants WHERE tournament_id = ? AND user_id = ?").bind(id, userId).first();
-  if (!row) return done(`You're not registered for ${name} any more, so there's nothing to confirm.`);
-  if (!row.confirmed) await env.DB.prepare("UPDATE entrants SET confirmed = 1 WHERE tournament_id = ? AND user_id = ?").bind(id, userId).run();
-  return done(`✅ **Confirmed.** You're on the list for ${name}. Good luck!`, row.confirmed ? undefined : refreshLater(env, discord, t.id));
+  const row = await env.DB.prepare(
+    "SELECT confirmed FROM entrants WHERE tournament_id = ? AND user_id = ?",
+  )
+    .bind(id, userId)
+    .first();
+  if (!row)
+    return done(`You're not registered for ${name} any more, so there's nothing to confirm.`);
+  if (!row.confirmed)
+    await env.DB.prepare(
+      "UPDATE entrants SET confirmed = 1 WHERE tournament_id = ? AND user_id = ?",
+    )
+      .bind(id, userId)
+      .run();
+  return done(
+    `✅ **Confirmed.** You're on the list for ${name}. Good luck!`,
+    row.confirmed ? undefined : refreshLater(env, discord, t.id),
+  );
 }
 
 /** Sends the Confirm DMs still pending, as many as this run's budget allows. D1 allows 50 queries a
@@ -623,11 +796,9 @@ async function sendConfirmDms(env, discord, t, budget) {
 
 async function saveDms(env, t, { sent, failed, opened }) {
   const mark = (status, ids) =>
-    env.DB.prepare("UPDATE entrants SET dm_status = ? WHERE tournament_id = ? AND user_id IN (SELECT value FROM json_each(?))").bind(
-      status,
-      t.id,
-      JSON.stringify(ids),
-    );
+    env.DB.prepare(
+      "UPDATE entrants SET dm_status = ? WHERE tournament_id = ? AND user_id IN (SELECT value FROM json_each(?))",
+    ).bind(status, t.id, JSON.stringify(ids));
   const writes = [];
   if (sent.length) writes.push(mark("sent", sent));
   if (failed.length) writes.push(mark("failed", failed));
@@ -650,7 +821,9 @@ async function dropRemoved(env, site, t) {
   const answer = await site.signups(t.id).catch(() => null);
   if (!answer?.entries) return null;
   const onSite = answer.entries.map((e) => e.discordUserId).filter(Boolean);
-  await env.DB.prepare("DELETE FROM entrants WHERE tournament_id = ? AND on_site = 1 AND user_id NOT IN (SELECT value FROM json_each(?))")
+  await env.DB.prepare(
+    "DELETE FROM entrants WHERE tournament_id = ? AND on_site = 1 AND user_id NOT IN (SELECT value FROM json_each(?))",
+  )
     .bind(t.id, JSON.stringify(onSite))
     .run();
   return answer.entries;
@@ -670,10 +843,16 @@ async function start(env, discord, site, t, budget, now) {
   if (!pending) {
     const entries = signsUp(env) ? await dropRemoved(env, site, t) : null;
     const siteOnly = (entries ?? []).filter((e) => !e.discordUserId).map((e) => e.name);
-    const { results } = await env.DB.prepare("SELECT user_id FROM entrants WHERE tournament_id = ? AND confirmed = 1 ORDER BY registered_at, user_id")
+    const { results } = await env.DB.prepare(
+      "SELECT user_id FROM entrants WHERE tournament_id = ? AND confirmed = 1 ORDER BY registered_at, user_id",
+    )
       .bind(t.id)
       .all();
-    pending = listMessages(t, results.map((r) => r.user_id), siteOnly);
+    pending = listMessages(
+      t,
+      results.map((r) => r.user_id),
+      siteOnly,
+    );
   }
   // Two requests a message (Discord.call retries a 429 once), and the delete.
   if (budget() < pending.length * 2 + 1) return;
@@ -681,11 +860,17 @@ async function start(env, discord, site, t, budget, now) {
   while (pending.length) {
     let message;
     try {
-      message = await discord.sendMessage(t.channel_id, { content: pending[0], allowed_mentions: NO_PINGS });
+      message = await discord.sendMessage(t.channel_id, {
+        content: pending[0],
+        allowed_mentions: NO_PINGS,
+      });
     } catch (e) {
       if (!lostAccess(e)) throw e;
       if (now - t.starts_at < LIST_GIVE_UP_SECONDS) {
-        console.error(`can't post the list of tourney ${t.id} in ${t.channel_id}: trying again next minute`, e);
+        console.error(
+          `can't post the list of tourney ${t.id} in ${t.channel_id}: trying again next minute`,
+          e,
+        );
         return;
       }
       console.error(`can't post the list of tourney ${t.id} in ${t.channel_id}: giving up`, e);
@@ -693,9 +878,17 @@ async function start(env, discord, site, t, budget, now) {
     }
     pending = pending.slice(1);
     listId ??= message.id;
-    await env.DB.prepare("UPDATE tournaments SET list_pending = ?, list_message_id = ? WHERE id = ?").bind(JSON.stringify(pending), listId, t.id).run();
+    await env.DB.prepare(
+      "UPDATE tournaments SET list_pending = ?, list_message_id = ? WHERE id = ?",
+    )
+      .bind(JSON.stringify(pending), listId, t.id)
+      .run();
   }
-  await env.DB.prepare("UPDATE tournaments SET phase = 'started', list_message_id = ?, list_pending = NULL WHERE id = ?").bind(listId, t.id).run();
+  await env.DB.prepare(
+    "UPDATE tournaments SET phase = 'started', list_message_id = ?, list_pending = NULL WHERE id = ?",
+  )
+    .bind(listId, t.id)
+    .run();
   if (t.message_id) await discord.deleteMessage(t.channel_id, t.message_id).catch(() => null);
 }
 
@@ -705,13 +898,25 @@ async function postStandings(env, discord, site, t) {
   const results = data?.tourney ? resultsMessage(site, data.tourney) : null;
   if (!results) return;
   const message = await discord
-    .sendMessage(t.channel_id, t.list_message_id ? { ...results, message_reference: { message_id: t.list_message_id, fail_if_not_exists: false } } : results)
+    .sendMessage(
+      t.channel_id,
+      t.list_message_id
+        ? {
+            ...results,
+            message_reference: { message_id: t.list_message_id, fail_if_not_exists: false },
+          }
+        : results,
+    )
     .catch((e) => {
       if (!lostAccess(e)) throw e;
       return { id: "gone" };
     });
-  await env.DB.prepare("UPDATE tournaments SET results_message_id = ? WHERE id = ?").bind(message.id, t.id).run();
-  await postResultsPicture(env, discord, site, data.tourney).catch((e) => console.error(`results picture for tourney ${t.id}`, e));
+  await env.DB.prepare("UPDATE tournaments SET results_message_id = ? WHERE id = ?")
+    .bind(message.id, t.id)
+    .run();
+  await postResultsPicture(env, discord, site, data.tourney).catch((e) =>
+    console.error(`results picture for tourney ${t.id}`, e),
+  );
 }
 
 /**
@@ -737,7 +942,11 @@ async function postResultsPicture(env, discord, site, t) {
   });
   const name = `tourney-${t.id}.png`;
   const send = image
-    ? discord.sendFile(channelId, tourneyResultsPost(site, t, name), { name, type: "image/png", data: image })
+    ? discord.sendFile(channelId, tourneyResultsPost(site, t, name), {
+        name,
+        type: "image/png",
+        data: image,
+      })
     : discord.sendMessage(channelId, tourneyResultsPost(site, t, null));
   return send.then(
     () => true,
@@ -758,21 +967,27 @@ export async function postTourneyResults(env, discord, site, id) {
   if (!channelId) return "No tourney results channel is set (`TOURNEY_RESULTS_CHANNEL_ID`).";
   const t = (await site.tourney(id))?.tourney;
   if (!t) return `There's no tourney #${id} on the site.`;
-  if (t.status !== "done") return `**${escapeMarkdown(t.name)}** isn't done yet: an admin marks it done on the site once its standings are in.`;
+  if (t.status !== "done")
+    return `**${escapeMarkdown(t.name)}** isn't done yet: an admin marks it done on the site once its standings are in.`;
   const posted = await postResultsPicture(env, discord, site, t);
-  if (!posted) return `I can't post in <#${channelId}>. Give me **View Channel**, **Send Messages**, **Embed Links** and **Attach Files** there.`;
+  if (!posted)
+    return `I can't post in <#${channelId}>. Give me **View Channel**, **Send Messages**, **Embed Links** and **Attach Files** there.`;
   return `Posted **${escapeMarkdown(t.name)}** in <#${channelId}>.`;
 }
 
 export async function runTournaments(env, discord, site, budget, nowMs = Date.now()) {
   const now = Math.floor(nowMs / 1000);
   const confirmAt = now + confirmMinutes(env) * 60;
-  const { results } = await env.DB.prepare("SELECT * FROM tournaments WHERE (phase = 'open' AND starts_at <= ?) OR phase = 'confirming' ORDER BY starts_at LIMIT 5")
+  const { results } = await env.DB.prepare(
+    "SELECT * FROM tournaments WHERE (phase = 'open' AND starts_at <= ?) OR phase = 'confirming' ORDER BY starts_at LIMIT 5",
+  )
     .bind(confirmAt)
     .all();
   // Then, every 10 minutes and with what's left, the started ones still waiting for their standings.
   if (new Date(nowMs).getUTCMinutes() % 10 === 0) {
-    const started = await env.DB.prepare("SELECT * FROM tournaments WHERE phase = 'started' AND results_message_id IS NULL AND starts_at > ? ORDER BY starts_at LIMIT 5")
+    const started = await env.DB.prepare(
+      "SELECT * FROM tournaments WHERE phase = 'started' AND results_message_id IS NULL AND starts_at > ? ORDER BY starts_at LIMIT 5",
+    )
       .bind(now - RESULTS_WINDOW_SECONDS)
       .all();
     results.push(...started.results);
@@ -798,7 +1013,9 @@ async function runTourney(env, discord, site, t, budget, now) {
     if (signsUp(env)) await dropRemoved(env, site, t);
     await env.DB.batch([
       env.DB.prepare("UPDATE tournaments SET phase = 'confirming' WHERE id = ?").bind(t.id),
-      env.DB.prepare("UPDATE entrants SET dm_status = 'pending' WHERE tournament_id = ? AND confirmed = 0 AND dm_status = 'none'").bind(t.id),
+      env.DB.prepare(
+        "UPDATE entrants SET dm_status = 'pending' WHERE tournament_id = ? AND confirmed = 0 AND dm_status = 'none'",
+      ).bind(t.id),
     ]);
     t.phase = "confirming";
     await refreshPost(env, discord, t);

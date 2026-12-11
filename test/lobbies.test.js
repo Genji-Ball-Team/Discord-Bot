@@ -4,13 +4,26 @@ import worker from "../src/index.js";
 import { ENV, fakeD1, installFetch } from "./helpers.js";
 
 const CHANNEL = "lobby-status";
-const env = () => ({ ...ENV, DB: fakeD1(), LOBBY_STATUS_CHANNEL_ID: CHANNEL, LOBBY_STATUS_REGION: "eu" });
+const env = () => ({
+  ...ENV,
+  DB: fakeD1(),
+  LOBBY_STATUS_CHANNEL_ID: CHANNEL,
+  LOBBY_STATUS_REGION: "eu",
+});
 // 10:01 UTC: no tourney, results or leaderboard work that minute, only the lobby status and ranks.
 const cron = (e) => worker.scheduled({ scheduledTime: Date.UTC(2026, 9, 6, 10, 1) }, e);
-const posts = (calls) => calls.filter((c) => c.method === "POST" && c.path === `/channels/${CHANNEL}/messages`);
-const edits = (calls) => calls.filter((c) => c.method === "PATCH" && c.path.startsWith(`/channels/${CHANNEL}/messages/`));
+const posts = (calls) =>
+  calls.filter((c) => c.method === "POST" && c.path === `/channels/${CHANNEL}/messages`);
+const edits = (calls) =>
+  calls.filter((c) => c.method === "PATCH" && c.path.startsWith(`/channels/${CHANNEL}/messages/`));
 const embedOf = (call) => call.body.embeds[0];
-const lobby = (names) => ({ hostName: "FealthyC", name: "EU ranked night", players: names.length, names, openedAt: "2026-10-06T09:40:00Z" });
+const lobby = (names) => ({
+  hostName: "FealthyC",
+  name: "EU ranked night",
+  players: names.length,
+  names,
+  openedAt: "2026-10-06T09:40:00Z",
+});
 
 test("lobby status: posted once, then edited only when it changes, pinging nobody", async () => {
   const e = env();
@@ -51,11 +64,17 @@ test("lobby status: one player, markdown escaped, and a host tool too old to sen
   const lobbies = { eu: [lobby(["*Star*_x"])] };
   const calls = installFetch({ lobbies });
   await cron(e);
-  assert.equal(embedOf(posts(calls)[0]).description, "Status: **Active** ✅\n\n👥 **1 Current Player**\n1. \\*Star\\*\\_x");
+  assert.equal(
+    embedOf(posts(calls)[0]).description,
+    "Status: **Active** ✅\n\n👥 **1 Current Player**\n1. \\*Star\\*\\_x",
+  );
 
   lobbies.eu = [{ ...lobby([]), players: 4, names: undefined }];
   await cron(e);
-  assert.equal(embedOf(edits(calls)[0]).description, "Status: **Active** ✅\n\n👥 **4 Current Players**");
+  assert.equal(
+    embedOf(edits(calls)[0]).description,
+    "Status: **Active** ✅\n\n👥 **4 Current Players**",
+  );
 });
 
 test("lobby status: two lobbies at once are listed apart", async () => {
@@ -72,7 +91,10 @@ test("lobby status: a deleted message is posted again; a site error changes noth
   const e = env();
   const lobbies = { eu: [] };
   let deleted = false;
-  let calls = installFetch({ lobbies, discordDown: ({ method }) => (deleted && method === "PATCH" ? 404 : false) });
+  let calls = installFetch({
+    lobbies,
+    discordDown: ({ method }) => (deleted && method === "PATCH" ? 404 : false),
+  });
   await cron(e);
   assert.equal(posts(calls).length, 1);
 

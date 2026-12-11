@@ -3,10 +3,15 @@
 
 /** A value from bot_state, or null. */
 export async function getState(env, key) {
-  return (await env.DB.prepare("SELECT value FROM bot_state WHERE key = ?").bind(key).first())?.value ?? null;
+  return (
+    (await env.DB.prepare("SELECT value FROM bot_state WHERE key = ?").bind(key).first())?.value ??
+    null
+  );
 }
 
 /** Saves a value in bot_state, as text. */
 export function setState(env, key, value) {
-  return env.DB.prepare("INSERT OR REPLACE INTO bot_state (key, value) VALUES (?, ?)").bind(key, String(value)).run();
+  return env.DB.prepare("INSERT OR REPLACE INTO bot_state (key, value) VALUES (?, ?)")
+    .bind(key, String(value))
+    .run();
 }

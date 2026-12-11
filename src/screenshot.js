@@ -16,8 +16,9 @@ const VIEWPORT = { width: 720, height: 900, deviceScaleFactor: 2 };
  * (`.tourneys .lobby-body`, more specific than ours) and still sees the hidden screenshot, so without
  * it the table keeps only part of the width and loses its last columns.
  */
-const PICTURE_CSS = ".top, .tabbar { display: none } main { flex: none; padding: 1rem } "
-  + ".lobby-body { grid-template-columns: minmax(0, 1fr) !important } .proof { display: none }";
+const PICTURE_CSS =
+  ".top, .tabbar { display: none } main { flex: none; padding: 1rem } " +
+  ".lobby-body { grid-template-columns: minmax(0, 1fr) !important } .proof { display: none }";
 
 /** The tourney page: its `main` (title, facts, every lobby's standings), once the lobbies have loaded. */
 export async function tourneyScreenshot(env, url) {
