@@ -27,7 +27,7 @@ binding = "BROWSER"
 DISCORD_APPLICATION_ID = "1556986418239115295"
 DISCORD_PUBLIC_KEY = "8d2c76d55758fea1e5f5486946b95ca31783fda2c6348b5d6e3be643c1cab2e2"
 
-# The Genji Ball server: npm run register puts the /gr commands here.
+# The Genji Ball server: the bot puts its /gr commands here (src/register.ts).
 DISCORD_GUILD_ID = "1110543205482627102"
 
 # The website the bot reads. With the SITE_TOKEN secret it also signs players up for its tourneys.

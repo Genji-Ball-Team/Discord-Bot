@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { commands } from "../scripts/commands.ts";
+import { commands } from "../src/commands.ts";
 import { Discord, DiscordError } from "../src/discord.ts";
 import worker, { optionsOf } from "../src/index.ts";
 import { parseButton, renderLeaderboard } from "../src/leaderboard.ts";

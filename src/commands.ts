@@ -1,5 +1,5 @@
-// The slash commands, as Discord wants them: one /gr command with everything under it.
-// scripts/register.ts sends them to Discord.
+// The slash commands, as Discord wants them: one /gr command with everything under it. Discord keeps
+// its own copy: the cron sends them when they change (src/register.ts).
 //
 // Tournaments are made on ranked.genjiball.us, not here.
 //
@@ -32,7 +32,7 @@ const region = (required: boolean, description = "EU or NA"): CommandDefinition 
   ],
 });
 
-/** Every command the bot has: what `npm run register` sends. */
+/** Every command the bot has: what Discord is sent. */
 export const commands: CommandDefinition[] = [
   {
     name: "gr",

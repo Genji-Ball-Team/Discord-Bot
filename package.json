@@ -10,11 +10,10 @@
   "scripts": {
     "prepare": "gb-hooks install",
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy",
-    "register": "node scripts/register.ts",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "format": "prettier --write .",
-    "typecheck": "tsc && tsc -p test && tsc -p scripts",
+    "typecheck": "tsc && tsc -p test",
     "lint": "prettier --check . && oxlint && gb-size",
     "test": "node --test test/*.test.ts",
     "check": "npm run typecheck && npm run lint && npm run test"

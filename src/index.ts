@@ -38,6 +38,7 @@ import {
   runRanks,
   unlink,
 } from "./ranks.ts";
+import { registerCommands } from "./register.ts";
 import { postResults } from "./results.ts";
 import { type OptionValue, Site, autocompleteTimeoutMs, defaultRegion } from "./site.ts";
 import { autocompletePlayers, renderStats, resolvePlayer } from "./stats.ts";
@@ -471,5 +472,9 @@ export default {
         console.error("ranks", e),
       );
     }
+    // The slash commands, after a deploy that changed them.
+    await registerCommands(env, discord, budget).catch((e: unknown) =>
+      console.error("commands", e),
+    );
   },
 } satisfies ExportedHandler<Env>;

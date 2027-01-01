@@ -96,7 +96,7 @@ npm run deploy
 
 `deploy` first applies any new migration in `migrations/` to the live database, then deploys the Worker, so the new tables are there when the new code runs. (`npm run db:migrate:remote` applies the migrations without deploying; `npm run db:migrate:local` does the local database.) A schema change is a new file in `migrations/`; never edit one that was already merged.
 
-Changed the commands (`scripts/commands.ts`)? Also `npm run register`: it asks for the bot token and puts the commands in the Genji Ball server (`DISCORD_GUILD_ID`), where they show up at once.
+Changed the commands (`src/commands.ts`)? The bot sends them to Discord itself, within a minute of the deploy.
 
 ### One-time step for the existing production database
 
@@ -119,8 +119,7 @@ The bot token is a secret on Cloudflare, never in this repo: `npx wrangler secre
 1. Discord Developer Portal → New Application. Copy the **Application ID** and **Public Key** into `wrangler.toml`. On **Bot**, Reset Token and keep it.
 2. Invite it: `https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&scope=bot+applications.commands&permissions=268487680` (View Channels, Send Messages, Embed Links, Attach Files, for the tourney pictures, and Manage Roles, for the rank roles. It only deletes its own posts, which needs nothing more). On **Bot**, turn on **Server Members Intent**.
 3. `npx wrangler login`, `npx wrangler d1 create genjiball-discord-bot` (paste the id into `wrangler.toml`), `npm run db:migrate:remote`, `npx wrangler secret put DISCORD_TOKEN`, `npm run deploy`.
-4. Developer Portal → General Information → **Interactions Endpoint URL**: the address `deploy` printed, plus `/interactions`. Save.
-5. `npm run register`.
+4. Developer Portal → General Information → **Interactions Endpoint URL**: the address `deploy` printed, plus `/interactions`. Save. The bot puts its `/gr` commands in the server within a minute of the deploy.
 
 ## Settings and data
 
@@ -128,7 +127,7 @@ Settings are `[vars]` in `wrangler.toml` (each has a comment there). Empty means
 
 | Setting                                                                                             | What                                                                                                                                          |
 | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DISCORD_APPLICATION_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_GUILD_ID`                                  | The app, and the server `npm run register` puts the commands in                                                                               |
+| `DISCORD_APPLICATION_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_GUILD_ID`                                  | The app, and the server the bot puts its commands in                                                                                          |
 | `SITE_URL`                                                                                          | The website the bot reads (ranked.genjiball.us)                                                                                               |
 | `SITE_TIMEOUT_SECONDS`                                                                              | How long a site request may take (1 to 30, 5 if missing; autocomplete waits at most 2)                                                        |
 | `STAFF_ROLE_ID`                                                                                     | The Staff role                                                                                                                                |
@@ -148,7 +147,7 @@ Secrets: `DISCORD_TOKEN` and `SITE_TOKEN` (optional). Bindings: `DB` (D1) and `B
 
 The cron runs every minute and does the work above on its own schedule. The Worker also answers `POST /interactions` (Discord), `GET /titles` (who has a title, for ranked.genjiball.us) and `GET /` (a status line).
 
-The database (`migrations/`): `tournaments`, `entrants`, `dm_channels` (DM channel per user), `boards` (live leaderboards), `bot_state` (where the match feed, duels and rank check are, a match that keeps failing to post, and the lobby status message), `result_posts` (match result posts), `duel_posts` (each posted duel's line and message), `links` (`/gr link`, with each member's highest rank so far) and `titles` (God and Demigod at the last rank check).
+The database (`migrations/`): `tournaments`, `entrants`, `dm_channels` (DM channel per user), `boards` (live leaderboards), `bot_state` (where the match feed, duels and rank check are, the slash commands Discord was sent, a match that keeps failing to post, and the lobby status message), `result_posts` (match result posts), `duel_posts` (each posted duel's line and message), `links` (`/gr link`, with each member's highest rank so far) and `titles` (God and Demigod at the last rank check).
 
 ## Good to know
 
