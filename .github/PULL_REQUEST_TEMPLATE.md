@@ -8,7 +8,7 @@
 - [ ] New behaviour has tests
 - [ ] Settings are `[vars]` in `wrangler.toml`, not hard-coded; the token stays a secret
 - [ ] Schema changes are a new file in `migrations/` (no merged migration edited), and the README's table list is updated
-- [ ] Changed commands or options: `scripts/commands.ts` updated, and `npm run register` noted below
+- [ ] Changed commands or options: `src/commands.ts` updated
 - [ ] README / AGENTS.md updated if commands, settings, secrets, routes, tables or setup changed
 
 ## How did you test it?

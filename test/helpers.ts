@@ -466,6 +466,8 @@ export function installFetch({
         return reply({ id: "x", ...body });
       if (method === "DELETE" && /^\/channels\/[^/]+\/messages\/[^/]+$/.test(path))
         return reply(null, 204);
+      if (method === "PUT" && /^\/applications\/app1\/guilds\/[^/]+\/commands$/.test(path))
+        return reply(body);
       if (method === "GET" && /^\/guilds\/[^/]+\/members$/.test(path)) {
         const after = url.searchParams.get("after") ?? "0";
         return reply(members.filter((x) => BigInt(x.user.id) > BigInt(after)).slice(0, 1000));

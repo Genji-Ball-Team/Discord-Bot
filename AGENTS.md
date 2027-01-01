@@ -10,7 +10,6 @@ The Discord bot for the Genji Ball Ranked server: one Cloudflare Worker (TypeScr
 | `npm run check`                                  | Typecheck, Prettier, Oxlint, the file-size check, then the tests. What CI runs. **It must pass before a change is done.** |
 | `npm test`                                       | The tests only (`node --test` on the `.ts` files, Node 22.18 or newer)                                                    |
 | `npm run format`                                 | Prettier on everything                                                                                                    |
-| `npm run register`                               | Send `scripts/commands.ts` to Discord. Needed after changing a command's name or options                                  |
 | `npm run deploy`                                 | Apply the new migrations to the live database, then deploy the Worker                                                     |
 | `npm run db:migrate:local` / `db:migrate:remote` | Apply the migrations to the local / live database only                                                                    |
 
@@ -20,15 +19,15 @@ The tests use an in-memory D1 (`node:sqlite`) and fake Discord and site APIs beh
 
 The team's [STYLE.md](https://github.com/Genji-Ball-Team/.github/blob/main/STYLE.md) is the rulebook (naming, file size, types, errors, tests); `npm run check` enforces what it can through `@genji-ball-team/style`. What's particular to the bot:
 
-- **TypeScript, run as it is.** Wrangler bundles `src/` for the Worker, and Node runs the tests and scripts straight from the `.ts` files by stripping the types. So only syntax that can be erased (no `enum`, no parameter properties), and imports name the `.ts` file. Three tsconfigs: the root one (`src/`, the Workers' types), `test/` (adds Node's) and `scripts/` (Node's only).
+- **TypeScript, run as it is.** Wrangler bundles `src/` for the Worker, and Node runs the tests straight from the `.ts` files by stripping the types. So only syntax that can be erased (no `enum`, no parameter properties), and imports name the `.ts` file. Two tsconfigs: the root one (`src/`) and `test/`.
 - **Data at the edges.** `Env` (`src/env.ts`) lists every binding, var and secret. The site's answers are read by the parsers in `src/site-answers.ts`, Discord's interactions by `src/interaction.ts`, both with the helpers in `src/parse.ts`: a site answer of the wrong shape throws `BadAnswer`, which the usual error paths handle. D1 rows are typed where they're read (`first<Row>()`), from the bot's own migrations.
 - **Tourneys** are four files: the cron (`src/tournament.ts`), the buttons (`src/tourney-signup.ts`), the messages (`src/tourney-messages.ts`, no D1 or Discord calls) and what both share (`src/tourney-store.ts`).
 
 ## How it works
 
 - **Interactions.** Discord sends slash commands, button presses and autocomplete to `POST /interactions`, signed with Ed25519 (`verifyRequest` in `src/discord.ts`). Discord wants an answer within 3 seconds: anything that calls the site or Discord answers "deferred" at once and finishes in `ctx.waitUntil`, editing the reply (`src/index.ts`).
-- **Commands.** Everything is under one `/gr` command (`scripts/commands.ts`), registered in the Genji Ball server (`DISCORD_GUILD_ID`).
-- **Cron.** Every minute: the tourneys' Confirm DMs and lists (`src/tournament.ts`) and the lobby status (`src/lobbies.ts`); every `TOURNEY_REFRESH_MINUTES` the site's new or changed tourneys; every 5 minutes the tournament match results (`src/results.ts`) and the duels (`src/duels.ts`); every `LEADERBOARD_REFRESH_MINUTES` the live leaderboards; every `RANK_REFRESH_MINUTES` the rank roles (`src/ranks.ts`). What the cron keeps between runs is in `bot_state` (`src/state.ts`).
+- **Commands.** Everything is under one `/gr` command (`src/commands.ts`). Discord keeps its own copy of it, in the Genji Ball server (`DISCORD_GUILD_ID`): the cron sends it when it isn't what was sent last (`src/register.ts`), so a changed command needs a deploy and nothing else.
+- **Cron.** Every minute: the tourneys' Confirm DMs and lists (`src/tournament.ts`) and the lobby status (`src/lobbies.ts`); every `TOURNEY_REFRESH_MINUTES` the site's new or changed tourneys; every 5 minutes the tournament match results (`src/results.ts`) and the duels (`src/duels.ts`); every `LEADERBOARD_REFRESH_MINUTES` the live leaderboards; every `RANK_REFRESH_MINUTES` the rank roles (`src/ranks.ts`). After a deploy that changed them, the slash commands (`src/register.ts`). What the cron keeps between runs is in `bot_state` (`src/state.ts`).
 - **Tourneys** are made on the site (lobbies, hosts, standings). The bot posts each one with Register / Unregister buttons, DMs the registered players a Confirm button `CONFIRM_MINUTES` before the start, then replaces the post with the list of confirmed players. With `SITE_TOKEN`, the sign-ups are one list with the site's (`signup`, README "One list with the site"): Register asks for the in-game name and signs the player up there too, and `entrants` keeps what only Discord has (the user, Confirm, the DM). Without it, the bot keeps its own list.
 - **Rank roles** (`src/ranks.ts`). Staff link members to their site player (`/gr link`); every `RANK_REFRESH_MINUTES` the bot reads the members and their tiers (the tiers only when the match feed has moved, or hourly) and keeps one rank role on each linked member, and notes who has a God or Demigod role (the 1v1 tourney's titles) for the leaderboards. The site reads those from the bot's `GET /titles`, through a service binding.
 - **Tourney pictures** (`src/screenshot.ts`). When a tourney is marked done, or with `/gr results`, Cloudflare's browser (the `BROWSER` binding) takes a picture of its site page, posted in `TOURNEY_RESULTS_CHANNEL_ID`.
@@ -57,7 +56,7 @@ The team's [STYLE.md](https://github.com/Genji-Ball-Team/.github/blob/main/STYLE
 
 ## Deploying
 
-Deploy only to the Genji Ball Cloudflare account, the one genjiball.us is on (pinned as `account_id` in `wrangler.toml`; the migration commands use it too): check `npx wrangler whoami` first, never a personal account. After a change to `scripts/commands.ts`, also `npm run register`.
+Deploy only to the Genji Ball Cloudflare account, the one genjiball.us is on (pinned as `account_id` in `wrangler.toml`; the migration commands use it too): check `npx wrangler whoami` first, never a personal account.
 
 ## PR habits
 
