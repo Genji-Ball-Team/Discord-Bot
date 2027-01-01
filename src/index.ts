@@ -1,6 +1,6 @@
 // The Worker: Discord sends every slash command and button press to /interactions, and the cron
 // runs every minute: tournament DMs and lists, the site's new tourneys, tournament results, duels, the
-// live leaderboards, the lobby status, the rank roles. genjiball.us reads who has a title from `GET /titles`.
+// live leaderboards, the lobby status, the rank roles. ranked.genjiball.us reads who has a title from `GET /titles`.
 //
 // All commands are under /gr. Everyone can use /gr stats; the rest is for Staff (STAFF_ROLE_ID, or
 // server admins).
@@ -424,7 +424,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/") {
       return new Response("Genji Ball bot is running. Discord talks to it at /interactions.");
     }
-    // Who has a title (God, Demigod), for genjiball.us's leaderboard (src/ranks.ts). Public: the site shows it anyway.
+    // Who has a title (God, Demigod), for ranked.genjiball.us's leaderboard (src/ranks.ts). Public: the site shows it anyway.
     if (request.method === "GET" && url.pathname === "/titles") return json(await listTitles(env));
     if (request.method !== "POST" || (url.pathname !== "/interactions" && url.pathname !== "/")) {
       return new Response("Not found", { status: 404 });

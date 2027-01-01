@@ -47,7 +47,7 @@ export const testEnv: Env = {
   DISCORD_APPLICATION_ID: "app1",
   DISCORD_TOKEN: "bot-token",
   STAFF_ROLE_ID: "staff-role",
-  SITE_URL: "https://genjiball.us",
+  SITE_URL: "https://ranked.genjiball.us",
   TOURNEY_CHANNEL_ID: "signups",
   CONFIRM_MINUTES: "5",
   RESULTS_CHANNEL_ID: "results",
@@ -247,7 +247,7 @@ export function installFetch({
           )
       : undefined;
 
-    if (url.hostname === "genjiball.us") {
+    if (url.hostname === "ranked.genjiball.us") {
       calls.push({
         site: true,
         method,

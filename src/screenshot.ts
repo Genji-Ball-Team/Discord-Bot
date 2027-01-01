@@ -1,4 +1,4 @@
-// Pictures of genjiball.us's pages, taken by Cloudflare's browser (Browser Run): the BROWSER binding
+// Pictures of ranked.genjiball.us's pages, taken by Cloudflare's browser (Browser Run): the BROWSER binding
 // in wrangler.toml, whose "screenshot" quick action opens the page, waits for it and answers a PNG.
 // No API token: the binding is the Worker's own. Free plan: 10 browser minutes a day and one quick
 // action every 10 seconds, plenty for a picture per finished tourney.

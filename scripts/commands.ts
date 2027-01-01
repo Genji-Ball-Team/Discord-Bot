@@ -1,7 +1,7 @@
 // The slash commands, as Discord wants them: one /gr command with everything under it.
 // scripts/register.ts sends them to Discord.
 //
-// Tournaments are made on genjiball.us, not here.
+// Tournaments are made on ranked.genjiball.us, not here.
 //
 // /gr stats is for everyone. The rest is Staff only: the bot checks for the STAFF_ROLE_ID role
 // (src/index.ts) and answers anyone else "Only Staff can use this".
@@ -42,7 +42,7 @@ export const commands: CommandDefinition[] = [
       {
         type: 1,
         name: "stats",
-        description: "A player's ranked stats from genjiball.us",
+        description: "A player's ranked stats from ranked.genjiball.us",
         options: [
           {
             type: 3,
@@ -79,7 +79,7 @@ export const commands: CommandDefinition[] = [
           {
             type: 4,
             name: "tourney",
-            description: "The tourney's number (genjiball.us/tourney?id=…)",
+            description: "The tourney's number (ranked.genjiball.us/tourney?id=…)",
             min_value: 1,
             required: true,
           },
@@ -88,13 +88,14 @@ export const commands: CommandDefinition[] = [
       {
         type: 1,
         name: "link",
-        description: "Staff: link a member to their genjiball.us player, for their rank role",
+        description:
+          "Staff: link a member to their ranked.genjiball.us player, for their rank role",
         options: [
           { type: 6, name: "user", description: "The member", required: true },
           {
             type: 3,
             name: "player",
-            description: "Their name on genjiball.us",
+            description: "Their name on ranked.genjiball.us",
             required: true,
             autocomplete: true,
           },

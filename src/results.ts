@@ -76,7 +76,7 @@ export function resultsPost(site: Pick<Site, "base">, match: Match): Message {
           .slice(0, 4096),
         color: embedColor,
         footer: {
-          text: `Tournament match: counts 3×, nobody moves more than ±200 · Match #${match.id} on genjiball.us`,
+          text: `Tournament match: counts 3×, nobody moves more than ±200 · Match #${match.id} on ranked.genjiball.us`,
         },
       },
     ],

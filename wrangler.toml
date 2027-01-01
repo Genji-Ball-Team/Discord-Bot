@@ -31,7 +31,7 @@ DISCORD_PUBLIC_KEY = "8d2c76d55758fea1e5f5486946b95ca31783fda2c6348b5d6e3be643c1
 DISCORD_GUILD_ID = "1110543205482627102"
 
 # The website the bot reads. With the SITE_TOKEN secret it also signs players up for its tourneys.
-SITE_URL = "https://genjiball.us"
+SITE_URL = "https://ranked.genjiball.us"
 # How long a site request may take, in seconds (1–30), before it counts as the site failing.
 # Autocomplete waits at most 2: Discord wants its answer within 3.
 SITE_TIMEOUT_SECONDS = "5"
@@ -61,7 +61,7 @@ TOURNEY_REFRESH_MINUTES = "5"
 CONFIRM_MINUTES = "5"
 
 # Where the lobby status is kept: one message, edited every minute, saying whether a ranked lobby is open
-# in LOBBY_STATUS_REGION ("eu" or "na") and who is in it (genjiball.us/live). Empty: none.
+# in LOBBY_STATUS_REGION ("eu" or "na") and who is in it (ranked.genjiball.us/live). Empty: none.
 LOBBY_STATUS_CHANNEL_ID = "1535594980519976960"
 LOBBY_STATUS_REGION = "eu"
 
@@ -69,7 +69,7 @@ LOBBY_STATUS_REGION = "eu"
 LEADERBOARD_REFRESH_MINUTES = "5"
 
 # Rank roles (/gr link, src/ranks.ts): each linked member gets the role of their tier, the higher
-# of their EU and NA ones. Tier=role id, lowest tier first, the tiers named as on genjiball.us.
+# of their EU and NA ones. Tier=role id, lowest tier first, the tiers named as on ranked.genjiball.us.
 # Empty: no rank roles. The bot's role needs Manage Roles and must be above all of these.
 RANK_ROLES = "Rookie=1512569986361589930, Apprentice=1512568373874131005, Master=1512568905141452891, Grandmaster=1512570350150484099, Ascendant=1512569701279072346, Champion=1512569083004977203, Sovereign=1519536470493364254"
 # Linked members below the first tier, or not rated yet.
@@ -91,4 +91,4 @@ RANKUP_CHANNEL_ID = "1535559725209616434"
 RANK_REFRESH_MINUTES = "5"
 
 # The bot token is a secret: `npx wrangler secret put DISCORD_TOKEN`, never here. So is SITE_TOKEN
-# (`npx wrangler secret put SITE_TOKEN`): genjiball.us's BOT_TOKEN, for the tourney sign-ups.
+# (`npx wrangler secret put SITE_TOKEN`): ranked.genjiball.us's BOT_TOKEN, for the tourney sign-ups.

@@ -1,4 +1,4 @@
-// Tournaments. Admins make them on genjiball.us (the admin page), as before; the bot posts each
+// Tournaments. Admins make them on ranked.genjiball.us (the admin page), as before; the bot posts each
 // one in TOURNEY_CHANNEL_ID and runs its sign-up in Discord:
 //
 // 1. `open`: the sign-up post has Register, Unregister and Player list. No pings.

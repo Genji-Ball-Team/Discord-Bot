@@ -253,7 +253,7 @@ export function resultsMessage(
         title,
         url: site.tourneyUrl(t.id),
         description: left
-          ? `…and ${left} more ${left === 1 ? "lobby" : "lobbies"}: open the tourney on genjiball.us for all the standings.`
+          ? `…and ${left} more ${left === 1 ? "lobby" : "lobbies"}: open the tourney on ranked.genjiball.us for all the standings.`
           : undefined,
         color: embedColor,
         fields,

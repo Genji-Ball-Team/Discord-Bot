@@ -1,4 +1,4 @@
-// Reading genjiball.us's public API. With SITE_TOKEN (the site's BOT_TOKEN), the bot also signs
+// Reading ranked.genjiball.us's public API. With SITE_TOKEN (the site's BOT_TOKEN), the bot also signs
 // players up for tourneys there (`/api/bot/...`): the only thing it changes on the site.
 
 import { describe, isTimeout } from "./discord.ts";
@@ -99,7 +99,7 @@ export class SiteError extends Error {
 
 /**
  * The site's public answers, kept for a minute (the site's own cache time), so a name typed letter by
- * letter or a player asked about again costs genjiball.us's D1 one read. Kept in this isolate, and in
+ * letter or a player asked about again costs ranked.genjiball.us's D1 one read. Kept in this isolate, and in
  * Cloudflare's cache where the Worker has one, so another isolate in the same place finds it too.
  */
 const cacheSeconds = 60;
@@ -149,7 +149,7 @@ export const autocompleteTimeoutMs = 2000;
 
 type Params = Record<string, string | number | null | undefined>;
 
-/** genjiball.us's API: each answer parsed, null (or empty) for a 404. Counts its requests. */
+/** ranked.genjiball.us's API: each answer parsed, null (or empty) for a 404. Counts its requests. */
 export class Site {
   base: string;
   token: string;
@@ -158,7 +158,7 @@ export class Site {
 
   /** `timeoutMs`: the limit for each request, SITE_TIMEOUT_SECONDS if left out. */
   constructor(env: Env, { timeoutMs = siteTimeoutMs(env) }: { timeoutMs?: number } = {}) {
-    this.base = (env.SITE_URL ?? "https://genjiball.us").replace(/\/+$/, "");
+    this.base = (env.SITE_URL ?? "https://ranked.genjiball.us").replace(/\/+$/, "");
     this.token = setting(env, "SITE_TOKEN");
     this.timeoutMs = timeoutMs;
     this.calls = 0;

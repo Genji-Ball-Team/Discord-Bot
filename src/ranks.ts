@@ -1,4 +1,4 @@
-// Rank roles. Staff link a member to their genjiball.us player (/gr link); the bot then gives them the
+// Rank roles. Staff link a member to their ranked.genjiball.us player (/gr link); the bot then gives them the
 // role of their tier, the higher of their EU and NA ones (RANK_ROLES), or UNRANKED_ROLE_ID below the
 // first tier or unrated. Every RANK_REFRESH_MINUTES it reads the server's members (one request, with
 // the Server Members intent) and, when a match was rated since or an hour went by, every linked
@@ -357,9 +357,9 @@ export async function link(
 ): Promise<string> {
   if (!ranksOn(env)) return "Rank roles aren't set up: `RANK_ROLES` in wrangler.toml is empty.";
   if (!playerId)
-    return "I couldn't find that player on genjiball.us. Pick them from the list as you type.";
+    return "I couldn't find that player on ranked.genjiball.us. Pick them from the list as you type.";
   const [player] = await site.tiers([playerId]);
-  if (!player) return "That player isn't on genjiball.us.";
+  if (!player) return "That player isn't on ranked.genjiball.us.";
   const taken = await env.DB.prepare(
     "SELECT user_id FROM links WHERE player_id = ? AND user_id != ?",
   )
