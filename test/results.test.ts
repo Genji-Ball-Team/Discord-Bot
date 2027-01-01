@@ -100,7 +100,7 @@ test("the results post: ranked by place, wins, kills and the rating change, no e
   const message = resultsPost(new Site(testEnv), match(tourneyMatch(), "match"));
   const embed = sent(message).embeds[0];
   assert.equal(embed.title, "EU FFA Tournament · Lobby 1");
-  assert.equal(embed.url, "https://genjiball.us/match?id=900");
+  assert.equal(embed.url, "https://ranked.genjiball.us/match?id=900");
   assert.equal(embed.color, 0x1c8888);
   assert.equal(
     embed.description,

@@ -52,7 +52,7 @@ test("a tourney made on the site, from its sign-up post to the final list", asyn
   assert.equal(post.body.content, "");
   assert.deepEqual(post.body.allowed_mentions, { parse: [] });
   assert.equal(post.body.embeds[0].title, "🏆 EU FFA Tournament");
-  assert.equal(post.body.embeds[0].url, `https://genjiball.us/tourney?id=${id}`);
+  assert.equal(post.body.embeds[0].url, `https://ranked.genjiball.us/tourney?id=${id}`);
   // Compact: one line, then when, where and how many.
   assert.deepEqual(
     post.body.embeds[0].fields.map((f) => [f.name, f.value]),
@@ -219,7 +219,7 @@ test("a finished tourney: an embed with its link and a picture of its page in th
   const calls = installFetch({ siteTourneys });
   const t = await finishedTourney(e, siteTourneys);
   await cron(e, startMs + 60 * 60_000);
-  const url = `https://genjiball.us/tourney?id=${t.id}`;
+  const url = `https://ranked.genjiball.us/tourney?id=${t.id}`;
   assert.deepEqual(
     browser.shots.map((s) => [s.action, s.url, s.selector]),
     [["screenshot", url, "main"]],
@@ -260,7 +260,7 @@ test("no picture when the browser fails: the embed goes without it", async () =>
   error.mock.restore();
   const [post] = posts(calls, "tourney-results");
   assert.equal(post.files, undefined);
-  assert.equal(post.body.embeds[0].description, `https://genjiball.us/tourney?id=${t.id}`);
+  assert.equal(post.body.embeds[0].description, `https://ranked.genjiball.us/tourney?id=${t.id}`);
   assert.equal(post.body.embeds[0].image, undefined);
 });
 
@@ -314,7 +314,7 @@ test("/gr results: staff post an older finished tourney's picture by hand", asyn
   assert.equal(lastOriginal(calls).content, "Posted **EU \\#FFA 001** in <#tourney-results>.");
   const [post] = posts(calls, "tourney-results");
   assert.equal(post.body.embeds[0].image?.url, `attachment://tourney-${done.id}.png`);
-  assert.equal(browser.shots[0].url, `https://genjiball.us/tourney?id=${done.id}`);
+  assert.equal(browser.shots[0].url, `https://ranked.genjiball.us/tourney?id=${done.id}`);
 
   await results(later.id);
   assert.match(lastOriginal(calls).content, /isn't done yet/);
@@ -442,7 +442,7 @@ test("standings past Discord's embed limits are cut, saying how many lobbies are
   assert.equal(embed.fields[0].name, "Lobby 1 · ✅ verified");
   assert.equal(
     embed.description,
-    `…and ${30 - embed.fields.length} more lobbies: open the tourney on genjiball.us for all the standings.`,
+    `…and ${30 - embed.fields.length} more lobbies: open the tourney on ranked.genjiball.us for all the standings.`,
   );
   // A few lobbies: all of them, no line.
   const small = sent(

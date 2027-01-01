@@ -1,4 +1,4 @@
-// The answers of genjiball.us's API the bot reads (genjiball-ranked docs/api.md, "Site", "Discord bot
+// The answers of ranked.genjiball.us's API the bot reads (genjiball-ranked docs/api.md, "Site", "Discord bot
 // sign-ups", "Titles and tiers", "Duels"), with their parsers: only the fields the bot uses.
 
 import {

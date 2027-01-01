@@ -1,4 +1,4 @@
-// Duels: the 1v1s staff enter on genjiball.us (genjiball-ranked docs/api.md, "Duels"), posted in
+// Duels: the 1v1s staff enter on ranked.genjiball.us (genjiball-ranked docs/api.md, "Duels"), posted in
 // DUELS_CHANNEL_ID as plain lines, one a duel: "⚔️ EU · **A** beat **B** 15–8 · **+11** / **−11**".
 //
 // Duels aren't in the match feed, so the cron reads each region's newest page (`/api/duels`, newest

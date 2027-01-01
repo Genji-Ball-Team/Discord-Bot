@@ -34,7 +34,7 @@ test("lobby status: posted once, then edited only when it changes, pinging nobod
   assert.equal(posts(calls).length, 1);
   const offline = embedOf(posts(calls)[0]);
   assert.equal(offline.title, "🇪🇺 EU Lobby Status");
-  assert.equal(offline.url, "https://genjiball.us/live?region=eu");
+  assert.equal(offline.url, "https://ranked.genjiball.us/live?region=eu");
   assert.match(offline.description, /Status: \*\*Offline\*\* ❌/);
   assert.deepEqual(posts(calls)[0].body.allowed_mentions, { parse: [] });
   assert.ok(calls.some((c) => c.site && c.path === "/api/lobbies?region=eu"));

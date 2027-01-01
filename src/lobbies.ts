@@ -1,6 +1,6 @@
 // The lobby status: one message in LOBBY_STATUS_CHANNEL_ID, kept up to date by the cron every minute,
 // saying whether a ranked lobby is open in LOBBY_STATUS_REGION and who is in it. It reads
-// genjiball.us's live lobbies (`GET /api/lobbies`), which the hosts' host tool keeps with a heartbeat
+// ranked.genjiball.us's live lobbies (`GET /api/lobbies`), which the hosts' host tool keeps with a heartbeat
 // a minute. Posted once, then only edited, and only when what it shows changed: an edit notifies
 // nobody. Where it is and what it shows are in bot_state.
 
@@ -52,7 +52,7 @@ export function lobbyStatusMessage(
         url: site.liveUrl(info.id),
         description: lines.join("\n").slice(0, 4096),
         color: active ? activeColor : offlineColor,
-        footer: { text: "Watch it live on genjiball.us/live · Updates every minute" },
+        footer: { text: "Watch it live on ranked.genjiball.us/live · Updates every minute" },
       },
     ],
     allowed_mentions: noPings,

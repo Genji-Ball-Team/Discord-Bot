@@ -109,7 +109,7 @@ test("/gr link gives the rank role at once; one player per member and one member
   );
   assert.match(
     await link(e, discord, site, { userId: "200", has: ["10"], playerId: 999 }),
-    /isn't on genjiball\.us/,
+    /isn't on ranked\.genjiball\.us/,
   );
   assert.match(
     await link(e, discord, site, { userId: "200", has: ["10"], playerId: null }),

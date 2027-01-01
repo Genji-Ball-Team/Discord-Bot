@@ -18,7 +18,7 @@ export interface Env {
   DISCORD_TOKEN?: string;
   SITE_URL?: string;
   SITE_TIMEOUT_SECONDS?: string;
-  /** Secret: genjiball.us's BOT_TOKEN, for the tourney sign-ups. Missing: the bot keeps its own list. */
+  /** Secret: ranked.genjiball.us's BOT_TOKEN, for the tourney sign-ups. Missing: the bot keeps its own list. */
   SITE_TOKEN?: string;
   STAFF_ROLE_ID?: string;
   TOURNEY_CHANNEL_ID?: string;

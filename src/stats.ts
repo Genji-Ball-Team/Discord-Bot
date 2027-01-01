@@ -173,7 +173,9 @@ export async function renderStats(
           : undefined,
         color: tierColor(shownTier(r)),
         fields,
-        footer: { text: r?.inactiveSince ? "Inactive · genjiball.us" : "genjiball.us" },
+        footer: {
+          text: r?.inactiveSince ? "Inactive · ranked.genjiball.us" : "ranked.genjiball.us",
+        },
       },
     ],
     allowed_mentions: noPings,

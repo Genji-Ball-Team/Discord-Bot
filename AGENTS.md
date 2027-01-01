@@ -32,7 +32,7 @@ The team's [STYLE.md](https://github.com/Genji-Ball-Team/.github/blob/main/STYLE
 - **Tourneys** are made on the site (lobbies, hosts, standings). The bot posts each one with Register / Unregister buttons, DMs the registered players a Confirm button `CONFIRM_MINUTES` before the start, then replaces the post with the list of confirmed players. With `SITE_TOKEN`, the sign-ups are one list with the site's (`signup`, README "One list with the site"): Register asks for the in-game name and signs the player up there too, and `entrants` keeps what only Discord has (the user, Confirm, the DM). Without it, the bot keeps its own list.
 - **Rank roles** (`src/ranks.ts`). Staff link members to their site player (`/gr link`); every `RANK_REFRESH_MINUTES` the bot reads the members and their tiers (the tiers only when the match feed has moved, or hourly) and keeps one rank role on each linked member, and notes who has a God or Demigod role (the 1v1 tourney's titles) for the leaderboards. The site reads those from the bot's `GET /titles`, through a service binding.
 - **Tourney pictures** (`src/screenshot.ts`). When a tourney is marked done, or with `/gr results`, Cloudflare's browser (the `BROWSER` binding) takes a picture of its site page, posted in `TOURNEY_RESULTS_CHANNEL_ID`.
-- **The site.** Every number comes from genjiball.us's public API (`src/site.ts`), documented in genjiball-ranked's [`docs/api.md`](https://github.com/Genji-Ball-Team/genjiball-ranked/blob/main/docs/api.md) ("Site"). The only writes are the tourney sign-ups, through the bot's own routes ("Discord bot sign-ups"), behind `SITE_TOKEN`.
+- **The site.** Every number comes from ranked.genjiball.us's public API (`src/site.ts`), documented in genjiball-ranked's [`docs/api.md`](https://github.com/Genji-Ball-Team/genjiball-ranked/blob/main/docs/api.md) ("Site"). The only writes are the tourney sign-ups, through the bot's own routes ("Discord bot sign-ups"), behind `SITE_TOKEN`.
 
 ## Limits
 
@@ -69,13 +69,13 @@ Deploy only to the Genji Ball Cloudflare account, the one genjiball.us is on (pi
 
 The bot is one of five repos in the Genji-Ball-Team org, cloned side by side in the same parent folder:
 
-| Repo                     | What it is                                                                                          |
-| ------------------------ | --------------------------------------------------------------------------------------------------- |
-| `GenjiBall-CE`           | The game (OverPy Workshop mode). Ranked logging is on its `v1.3.3R` branch                          |
-| `genjiball-ranked`       | Cloudflare Worker: upload API, log parser, ratings, website at genjiball.us. The API this bot reads |
-| `genjiball-host-tool`    | Tauri app: watches the host's Workshop log folder and uploads matches                               |
-| `Discord-Bot` (this one) | The Discord bot                                                                                     |
-| `genjiball-ui`           | The UI library `@genji-ball-team/ui`: tokens, icons and web components for the site and host tool   |
+| Repo                     | What it is                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `GenjiBall-CE`           | The game (OverPy Workshop mode). Ranked logging is on its `v1.3.3R` branch                                 |
+| `genjiball-ranked`       | Cloudflare Worker: upload API, log parser, ratings, website at ranked.genjiball.us. The API this bot reads |
+| `genjiball-host-tool`    | Tauri app: watches the host's Workshop log folder and uploads matches                                      |
+| `Discord-Bot` (this one) | The Discord bot                                                                                            |
+| `genjiball-ui`           | The UI library `@genji-ball-team/ui`: tokens, icons and web components for the site and host tool          |
 
 - A feature the API doesn't have yet is an issue (and PR) in genjiball-ranked first, linked from here (`Genji-Ball-Team/genjiball-ranked#12`). Posting to Discord is this bot's job: the ranked server only offers the API it reads.
 - Each repo has its own `AGENTS.md`; follow it when working there.

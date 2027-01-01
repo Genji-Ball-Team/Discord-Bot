@@ -135,7 +135,7 @@ const notSearched: StatsSite = {
   player: () => Promise.resolve(null),
   history: () => Promise.resolve(null),
   stats: () => Promise.resolve(undefined),
-  playerUrl: (id, region) => `https://genjiball.us/player?id=${id}&region=${region}`,
+  playerUrl: (id, region) => `https://ranked.genjiball.us/player?id=${id}&region=${region}`,
 };
 
 test("/gr stats for a player rated only in a region the bot doesn't know: no error", async () => {
@@ -211,7 +211,7 @@ test("leaderboard: EU default, NA tab, the full leaderboard's link instead of pa
     type: 2,
     style: 5,
     label: "Full leaderboard",
-    url: "https://genjiball.us/?region=na",
+    url: "https://ranked.genjiball.us/?region=na",
   });
 });
 
